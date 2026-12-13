@@ -55,7 +55,7 @@ $sfbc_widget_cfg = [
     </button>
 
     <!-- Chat Window Container -->
-    <div id="sfbcChatBox">
+    <div id="sfbcChatBox" tabindex="-1">
         <!-- Header -->
         <div id="sfbcChatHeader">
             <div class="sfbc-header-brand">

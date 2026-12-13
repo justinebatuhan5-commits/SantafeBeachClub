@@ -38,7 +38,7 @@ $sfbc_staff_config = [
         <span style="pointer-events:none;">Staff AI Assistant</span>
     </button>
 
-    <div id="sfbcStaffAiBox">
+    <div id="sfbcStaffAiBox" tabindex="-1">
         <div style="background:linear-gradient(135deg,#0F172A,#1E293B); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
             <div>
                 <strong style="font-size:13px; display:block;">Staff Operations Assistant</strong>

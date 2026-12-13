@@ -422,9 +422,26 @@
                 this.chatBox.classList.remove('sfbc-voice-active');
             }
             if (keepChatOpen) {
-                const inputEl = document.getElementById('sfbcChatInput');
-                if (inputEl) {
-                    setTimeout(() => inputEl.focus(), 50);
+                const shouldFocusInput = typeof window.sfbcShouldAutoFocusInput === 'function'
+                    ? window.sfbcShouldAutoFocusInput()
+                    : !(window.matchMedia && (
+                        window.matchMedia('(pointer: coarse)').matches ||
+                        window.matchMedia('(hover: none)').matches ||
+                        window.matchMedia('(max-width: 768px)').matches
+                    ));
+                if (shouldFocusInput) {
+                    const inputEl = document.getElementById('sfbcChatInput');
+                    if (inputEl) {
+                        setTimeout(() => inputEl.focus(), 50);
+                    }
+                } else if (this.chatBox) {
+                    setTimeout(() => {
+                        try {
+                            this.chatBox.focus({ preventScroll: true });
+                        } catch (e) {
+                            this.chatBox.focus();
+                        }
+                    }, 50);
                 }
             }
         }

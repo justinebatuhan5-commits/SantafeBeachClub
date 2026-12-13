@@ -326,6 +326,22 @@
         }, 4000);
     }
 
+    // Avoid programmatically focusing text inputs on touch/mobile devices
+    // so opening the chatbot or sub-panels does not force the virtual keyboard open.
+    function sfbcShouldAutoFocusInput() {
+        if (typeof window === 'undefined') return false;
+        if (window.matchMedia) {
+            if (window.matchMedia('(pointer: coarse)').matches) return false;
+            if (window.matchMedia('(hover: none)').matches) return false;
+            if (window.matchMedia('(max-width: 768px)').matches) return false;
+        }
+        if ((navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 1024) {
+            return false;
+        }
+        return true;
+    }
+    window.sfbcShouldAutoFocusInput = sfbcShouldAutoFocusInput;
+
     // Rock-solid toggle function with debounce and !important property enforcement
     let sfbcLastToggleTime = 0;
     window.sfbcToggleChat = function(forceState) {
@@ -356,7 +372,15 @@
                 syncGuestMessages(true);
             }
             setTimeout(function() {
-                if (els.inputEl) els.inputEl.focus();
+                if (sfbcShouldAutoFocusInput()) {
+                    if (els.inputEl) els.inputEl.focus();
+                } else if (els.chatBox) {
+                    try {
+                        els.chatBox.focus({ preventScroll: true });
+                    } catch (e) {
+                        els.chatBox.focus();
+                    }
+                }
             }, 60);
         } else {
             if (typeof window.sfbcStopDictation === 'function') {
@@ -426,7 +450,9 @@
             updateHandoffHoursBannerUI();
             els.handoffPanel.style.setProperty('display', 'block', 'important');
             const handoffNameEl = document.getElementById('sfbcHandoffName');
-            if (handoffNameEl) handoffNameEl.focus();
+            if (handoffNameEl && sfbcShouldAutoFocusInput()) {
+                handoffNameEl.focus();
+            }
         } else if (which === 'faq' && els.faqPanel) {
             els.faqPanel.style.setProperty('display', 'block', 'important');
         } else if (which === 'avail' && els.availPanel) {
@@ -1613,11 +1639,13 @@
                 const existing = els.inputEl.value.trim();
                 els.inputEl.value = [existing, dictated].filter(Boolean).join(' ').slice(0, 500);
                 window.sfbcSyncComposerButtons();
-                els.inputEl.focus();
-                try {
-                    const endPos = els.inputEl.value.length;
-                    els.inputEl.setSelectionRange(endPos, endPos);
-                } catch (e) {}
+                if (sfbcShouldAutoFocusInput()) {
+                    els.inputEl.focus();
+                    try {
+                        const endPos = els.inputEl.value.length;
+                        els.inputEl.setSelectionRange(endPos, endPos);
+                    } catch (e) {}
+                }
                 sfbcSetDictateStatus('Transcribed! Review or edit above, then tap Send.', false, 3500);
             }
         } catch (err) {

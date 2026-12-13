@@ -132,6 +132,9 @@
     visibility: visible !important;
     opacity: 1 !important;
 }
+#sfbcChatBox:focus:not(:focus-visible) {
+    outline: none !important;
+}
 #sfbcChatBox.sfbc-expanded {
     width: 650px !important;
     max-width: calc(100vw - 32px) !important;

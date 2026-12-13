@@ -129,6 +129,19 @@
         }
     }
 
+    function shouldAutoFocusStaffInput() {
+        if (typeof window === 'undefined') return false;
+        if (window.matchMedia) {
+            if (window.matchMedia('(pointer: coarse)').matches) return false;
+            if (window.matchMedia('(hover: none)').matches) return false;
+            if (window.matchMedia('(max-width: 768px)').matches) return false;
+        }
+        if ((navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 1024) {
+            return false;
+        }
+        return true;
+    }
+
     function applyBoxOpen(shouldOpen, options) {
         const els = getStaffEls();
         if (!els.box) return;
@@ -137,8 +150,18 @@
             els.box.style.setProperty('display', 'flex', 'important');
             els.box.classList.add('sfbc-staff-open');
             restoreScrollPosition(els.messages);
-            if (opts.focus !== false && els.input) {
-                setTimeout(function() { els.input.focus(); }, 60);
+            if (opts.focus !== false) {
+                if (shouldAutoFocusStaffInput() && els.input) {
+                    setTimeout(function() { els.input.focus(); }, 60);
+                } else {
+                    setTimeout(function() {
+                        try {
+                            els.box.focus({ preventScroll: true });
+                        } catch (e) {
+                            els.box.focus();
+                        }
+                    }, 60);
+                }
             }
         } else {
             els.box.style.setProperty('display', 'none', 'important');
