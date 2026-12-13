@@ -109,7 +109,8 @@
                 <a href="gallery" class="home-btn-outline">Open Full Gallery <span aria-hidden="true">&rarr;</span></a>
             </div>
 
-            <div class="home-gallery-strip">
+            <div class="home-gallery-viewport">
+              <div class="home-gallery-strip">
                 <?php foreach ($gallery_preview as $tile): ?>
                 <a href="gallery" class="home-gallery-tile" aria-label="Open gallery: <?php echo htmlspecialchars($tile['label'], ENT_QUOTES, 'UTF-8'); ?>">
                     <img src="<?php echo htmlspecialchars($tile['src'], ENT_QUOTES, 'UTF-8'); ?>"
@@ -121,6 +122,7 @@
                     </span>
                 </a>
                 <?php endforeach; ?>
+              </div>
             </div>
         </section>
 

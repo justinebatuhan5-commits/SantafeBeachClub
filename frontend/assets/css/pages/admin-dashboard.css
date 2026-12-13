@@ -685,7 +685,7 @@
 .rdm-btn-primary {
     padding: 9px 18px;
     border-radius: 10px;
-    background: linear-gradient(135deg, #84563c 0%, #6b442e 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #ffffff;
     font-weight: 700;
     font-size: 13px;

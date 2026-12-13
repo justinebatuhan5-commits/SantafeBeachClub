@@ -68,6 +68,59 @@
         }, 5500);
     }
 
+    function initGallerySlider() {
+        var viewport = document.querySelector('.home-gallery-viewport');
+        if (!viewport) return;
+        var strip = viewport.querySelector('.home-gallery-strip');
+        if (!strip || strip.children.length < 2 || !strip.animate) return;
+
+        var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        var animation;
+        var copy;
+
+        function slide() {
+            var edge = strip.lastElementChild;
+            // Fill the incoming edge until the original link can wrap around.
+            copy = edge.cloneNode(true);
+            copy.setAttribute('aria-hidden', 'true');
+            copy.tabIndex = -1;
+            strip.prepend(copy);
+            animation = strip.animate([
+                { transform: 'translateX(var(--gallery-shift))' },
+                { transform: 'translateX(0)' }
+            ], { duration: 6500, easing: 'linear', fill: 'both' });
+            animation.onfinish = function() {
+                animation.cancel();
+                copy.remove();
+                strip.prepend(edge);
+                slide();
+            };
+        }
+
+        function syncMotion() {
+            // Restore the full grid for keyboard navigation and reduced motion.
+            if (motion.matches || viewport.querySelector(':focus-visible')) {
+                if (animation) {
+                    animation.onfinish = null;
+                    animation.cancel();
+                    copy.remove();
+                    animation = null;
+                }
+                viewport.classList.remove('is-slider');
+            } else if (!animation) {
+                viewport.classList.add('is-slider');
+                slide();
+            }
+        }
+
+        viewport.addEventListener('focusin', syncMotion);
+        viewport.addEventListener('focusout', function() { requestAnimationFrame(syncMotion); });
+        motion.addEventListener('change', syncMotion);
+        syncMotion();
+    }
+
+    initGallerySlider();
+
     function updateStarDisplay(rating) {
         var stars = document.querySelectorAll('#starRatingContainer .star-item');
         stars.forEach(function(s, idx) {

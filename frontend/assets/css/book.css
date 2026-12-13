@@ -921,7 +921,7 @@ body {
 }
 
 .bk-sidebar-header {
-    background: linear-gradient(135deg, #3A251A 0%, #5C3D2B 100%);
+    background: var(--sfbc-brown, #84563C);
     padding: 20px 24px 18px;
     border-bottom: 2px solid rgba(200, 153, 111, 0.35);
 }
@@ -932,7 +932,7 @@ body {
     font-weight: 700;
     letter-spacing: 1.3px;
     text-transform: uppercase;
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 4px;
 }
 
@@ -1499,13 +1499,13 @@ body {
 }
 
 .booking-success-actions .btn-success-primary {
-    background: linear-gradient(135deg, #8B5E3C, #6B4429);
+    background: var(--sfbc-brown, #84563C);
     color: #fff;
     box-shadow: 0 6px 18px rgba(124, 83, 60, 0.28);
 }
 
 .booking-success-actions .btn-success-dark {
-    background: #2B2420;
+    background: var(--sfbc-brown, #84563C);
     color: #fff;
     box-shadow: 0 6px 18px rgba(43, 36, 32, 0.22);
 }

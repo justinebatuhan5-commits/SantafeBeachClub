@@ -6,6 +6,7 @@
 !.env.example
 
 # Dependencies
+/.codex-deck-build/node_modules/
 /vendor/
 /node_modules/
 frontend/node_modules/

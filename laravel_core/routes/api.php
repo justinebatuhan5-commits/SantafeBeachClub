@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AccommodationController;
 use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\AutomationController;
 use App\Http\Controllers\Api\ChatbotController;
+use App\Http\Controllers\Api\VoiceAssistantController;
 
 /*
 |--------------------------------------------------------------------------
@@ -40,6 +41,21 @@ Route::prefix('v1')->group(function () {
 
         // Phase 7: Multilingual AI Chatbot (Gemini API with rate limiting)
         Route::post('/chatbot/message', [ChatbotController::class, 'message']);
+
+        // Real-Time Multilingual AI Voice Assistant (Gemini Live API ephemeral tokens & DB tools)
+        Route::post('/voice/tool', [VoiceAssistantController::class, 'executeTool']);
+        Route::post('/voice/transcript', [VoiceAssistantController::class, 'logTurn']);
+        Route::post('/voice/session/end', [VoiceAssistantController::class, 'endSession']);
+    });
+
+    // AI Speech-to-Text Voice Dictation (ASR)
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/voice/transcribe', [VoiceAssistantController::class, 'transcribe']);
+    });
+
+    // Tighter rate limit for minting short-lived Gemini Live voice session tokens
+    Route::middleware('throttle:15,10')->group(function () {
+        Route::post('/voice/session', [VoiceAssistantController::class, 'startSession']);
     });
 
     // -------------------------------------------------------------

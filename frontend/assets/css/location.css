@@ -114,7 +114,7 @@ body.location-page .site-navbar {
 }
 
 .location-address-panel {
-    background: linear-gradient(155deg, #3A251A 0%, #523627 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FAF4ED;
     padding: clamp(28px, 4vw, 42px);
     display: flex;
@@ -124,7 +124,7 @@ body.location-page .site-navbar {
 }
 
 .location-address-panel .location-eyebrow {
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 .location-address-panel h2 {
@@ -138,7 +138,7 @@ body.location-page .site-navbar {
 
 .location-panel-lead {
     margin: 0;
-    color: rgba(250, 244, 237, 0.82);
+    color: var(--sfbc-on-brown, #FFF3E4);
     font-size: 14.5px;
     line-height: 1.68;
 }
@@ -172,7 +172,7 @@ body.location-page .site-navbar {
     border-radius: 50%;
     background: rgba(231, 200, 166, 0.14);
     border: 1px solid rgba(231, 200, 166, 0.3);
-    color: #EFD2AE;
+    color: var(--sfbc-on-brown, #FFF3E4);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -189,7 +189,7 @@ body.location-page .site-navbar {
     font-weight: 700;
     letter-spacing: 1.5px;
     text-transform: uppercase;
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 .location-pin-text p {
@@ -208,7 +208,7 @@ body.location-page .site-navbar {
 }
 
 .location-pin-text a:hover {
-    color: #EFD2AE;
+    color: var(--sfbc-on-brown, #FFF3E4);
     border-bottom-color: #EFD2AE;
 }
 
@@ -243,7 +243,7 @@ body.location-page .site-navbar {
     min-height: 16px;
     margin-top: 4px;
     font-size: 12px;
-    color: #EFD2AE;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 .location-action-panel {
@@ -335,13 +335,13 @@ body.location-page .site-navbar {
 
 .location-primary-button {
     border: 1px solid #7C533C;
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     box-shadow: 0 8px 20px rgba(124, 83, 60, 0.22);
 }
 
 .location-primary-button:hover {
-    background: linear-gradient(135deg, #744A30 0%, #593520 100%);
+    background: #7C533C;
     transform: translateY(-1px);
     box-shadow: 0 12px 26px rgba(124, 83, 60, 0.3);
 }
@@ -601,7 +601,7 @@ body.location-page .site-navbar {
 }
 
 .location-help-card {
-    background: linear-gradient(155deg, #3A251A 0%, #523627 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FAF4ED;
     border: 1px solid rgba(200, 153, 111, 0.25);
     box-shadow: 0 18px 42px rgba(42, 26, 17, 0.14);
@@ -610,7 +610,7 @@ body.location-page .site-navbar {
 }
 
 .location-help-card .location-eyebrow {
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 .location-help-card h2 {
@@ -621,7 +621,7 @@ body.location-page .site-navbar {
 
 .location-help-card > p {
     margin: 0;
-    color: rgba(250, 244, 237, 0.84);
+    color: var(--sfbc-on-brown, #FFF3E4);
     font-size: 14.5px;
     line-height: 1.72;
 }
@@ -645,7 +645,7 @@ body.location-page .site-navbar {
     font-weight: 700;
     letter-spacing: 1.4px;
     text-transform: uppercase;
-    color: #DFC09C;
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 4px;
 }
 
@@ -686,7 +686,7 @@ body.location-page .site-navbar {
 }
 
 .location-help-link {
-    color: #EFD2AE;
+    color: var(--sfbc-on-brown, #FFF3E4);
     font-size: 13.5px;
     font-weight: 600;
     text-decoration: none;

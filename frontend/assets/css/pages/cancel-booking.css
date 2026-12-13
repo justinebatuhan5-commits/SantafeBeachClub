@@ -47,7 +47,7 @@ body {
 
 .cancel-head {
     padding: 30px 32px;
-    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    background: var(--sfbc-brown, #84563C);
     color: white;
     position: relative;
 }

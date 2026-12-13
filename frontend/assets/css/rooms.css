@@ -278,7 +278,7 @@ body.rooms-page select.be-select::picker-icon {
     padding: 0 24px;
     border: 1px solid var(--rooms-primary);
     border-radius: 12px;
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-family: 'Outfit', sans-serif;
     font-size: 13.5px;
@@ -291,7 +291,7 @@ body.rooms-page select.be-select::picker-icon {
 }
 
 .be-search-btn:hover {
-    background: linear-gradient(135deg, #744A30 0%, #593520 100%);
+    background: #7C533C;
     transform: translateY(-1px);
     box-shadow: 0 14px 28px rgba(91, 61, 43, 0.28);
 }
@@ -828,7 +828,7 @@ body.rooms-page select.be-select::picker-icon {
 .sf-cal-day--start:hover,
 .sf-cal-day--end,
 .sf-cal-day--end:hover {
-    background: linear-gradient(135deg, #8A5A3A 0%, #5C3D2B 100%);
+    background: var(--sfbc-brown, #84563C);
     border-color: var(--rooms-primary-dark);
     color: #FFFFFF;
     transform: none;
@@ -924,7 +924,7 @@ body.rooms-page select.be-select::picker-icon {
 .sf-cal-btn-apply {
     appearance: none;
     border: 1px solid var(--rooms-primary);
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-family: 'Outfit', sans-serif;
     font-size: 13px;
@@ -937,7 +937,7 @@ body.rooms-page select.be-select::picker-icon {
 }
 
 .sf-cal-btn-apply:hover:not(:disabled) {
-    background: linear-gradient(135deg, #744A30 0%, #593520 100%);
+    background: #7C533C;
     transform: translateY(-1px);
 }
 
@@ -1925,7 +1925,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     justify-content: center;
     padding: 12px 22px;
     border-radius: 10px;
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-size: 13.5px;
     font-weight: 700;
@@ -1934,7 +1934,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
 }
 
 .btn-reset:hover {
-    background: linear-gradient(135deg, #744A30 0%, #593520 100%);
+    background: #7C533C;
     transform: translateY(-1px);
 }
 
@@ -1952,7 +1952,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
 }
 
 .bs-header {
-    background: linear-gradient(135deg, #4A3224 0%, #342117 100%);
+    background: var(--sfbc-brown, #84563C);
     padding: 20px 22px;
     color: #FFFFFF;
 }
@@ -1963,7 +1963,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     font-weight: 700;
     letter-spacing: 2px;
     text-transform: uppercase;
-    color: var(--rooms-champagne);
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 4px;
 }
 
@@ -2179,7 +2179,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     border-radius: 12px;
     width: 100%;
     min-height: 48px;
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-family: 'Outfit', sans-serif;
     font-size: 14px;
@@ -2192,7 +2192,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
 }
 
 .btn-book-now:hover:not(:disabled) {
-    background: linear-gradient(135deg, #744A30 0%, #593520 100%);
+    background: #7C533C;
     transform: translateY(-1px);
     box-shadow: 0 14px 28px rgba(124, 83, 60, 0.3);
 }
@@ -2257,7 +2257,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     appearance: none;
     border: 1px solid var(--rooms-primary);
     border-radius: 10px;
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-family: 'Outfit', sans-serif;
     font-size: 13.5px;
@@ -2486,7 +2486,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     appearance: none;
     border: 1px solid var(--rooms-primary);
     border-radius: 10px;
-    background: linear-gradient(135deg, #8A5A3A 0%, #6D442B 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-family: 'Outfit', sans-serif;
     font-size: 13.5px;
@@ -2750,7 +2750,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
 
 /* ── Dark Espresso Direct Booking Assurances Band ───────── */
 .rooms-assurances {
-    background: #2C211B;
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     padding: 58px 0;
     border-top: 1px solid rgba(239, 210, 174, 0.12);
@@ -2766,7 +2766,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     font-weight: 700;
     letter-spacing: 2.6px;
     text-transform: uppercase;
-    color: var(--rooms-champagne);
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 8px;
 }
 
@@ -2796,7 +2796,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     height: 40px;
     border-radius: 10px;
     background: rgba(239, 210, 174, 0.14);
-    color: var(--rooms-champagne);
+    color: var(--sfbc-on-brown, #FFF3E4);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2814,7 +2814,7 @@ body.rooms-page select.rate-extra-select::picker-icon {
     margin: 0;
     font-size: 13px;
     line-height: 1.55;
-    color: rgba(255, 250, 243, 0.78);
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 /* ── Responsive Breakpoints ─────────────────────────────── */

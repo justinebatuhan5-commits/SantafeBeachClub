@@ -12,20 +12,34 @@ $sfbc_asset_prefix = (strpos($sfbc_script_dir, '/frontend') !== false || is_file
 $sfbc_logo_url = $sfbc_asset_prefix . 'assets/logo.jpg';
 $sfbc_widget_css = $sfbc_asset_prefix . 'assets/css/components/chatbot-widget.css?v=' . (int) @filemtime(__DIR__ . '/../assets/css/components/chatbot-widget.css');
 $sfbc_widget_js  = $sfbc_asset_prefix . 'assets/js/components/chatbot-widget.js?v=' . (int) @filemtime(__DIR__ . '/../assets/js/components/chatbot-widget.js');
+$sfbc_voice_css     = $sfbc_asset_prefix . 'assets/css/components/voice-assistant.css?v=' . (int) @filemtime(__DIR__ . '/../assets/css/components/voice-assistant.css');
+$sfbc_voice_orb_js  = $sfbc_asset_prefix . 'assets/js/components/voice-orb-renderer.js?v=' . (int) @filemtime(__DIR__ . '/../assets/js/components/voice-orb-renderer.js');
+$sfbc_voice_js      = $sfbc_asset_prefix . 'assets/js/components/voice-assistant.js?v=' . (int) @filemtime(__DIR__ . '/../assets/js/components/voice-assistant.js');
+$sfbc_voice_worklet = $sfbc_asset_prefix . 'assets/js/components/voice-audio-worklet.js?v=' . (int) @filemtime(__DIR__ . '/../assets/js/components/voice-audio-worklet.js');
+$sfbc_voice_playback_worklet = $sfbc_asset_prefix . 'assets/js/components/voice-playback-worklet.js?v=' . (int) @filemtime(__DIR__ . '/../assets/js/components/voice-playback-worklet.js');
+$sfbc_voice_driver  = strtolower(trim((string) (getenv('VOICE_BACKEND_DRIVER') ?: ($_ENV['VOICE_BACKEND_DRIVER'] ?? 'php'))));
+if ($sfbc_voice_driver !== 'laravel') {
+    $sfbc_voice_driver = 'php';
+}
 $sfbc_now_pht = new DateTime('now', new DateTimeZone('Asia/Manila'));
 $sfbc_pht_hour = (int)$sfbc_now_pht->format('G');
 $sfbc_reception_online = ($sfbc_pht_hour >= 8 && $sfbc_pht_hour < 20);
 $sfbc_welcome_time = $sfbc_now_pht->format('g:i A');
 $sfbc_widget_cfg = [
-    'csrfToken'         => $sfbc_chat_csrf,
-    'logoUrl'           => $sfbc_logo_url,
-    'supportHoursStart' => 8,
-    'supportHoursEnd'   => 20,
-    'supportHoursLabel' => '8:00 AM – 8:00 PM PHT',
+    'csrfToken'               => $sfbc_chat_csrf,
+    'logoUrl'                 => $sfbc_logo_url,
+    'supportHoursStart'       => 8,
+    'supportHoursEnd'         => 20,
+    'supportHoursLabel'       => '8:00 AM – 8:00 PM PHT',
+    'voiceBackendDriver'      => $sfbc_voice_driver,
+    'voiceWorkletUrl'         => $sfbc_voice_worklet,
+    'voicePlaybackWorkletUrl' => $sfbc_voice_playback_worklet,
+    'laravelVoiceBaseUrl'     => '/api/v1/voice',
 ];
 ?>
 <!-- Santa Fe Beach Club - Intelligent Virtual Guest Assistant Widget -->
 <link rel="stylesheet" href="<?php echo htmlspecialchars($sfbc_widget_css, ENT_QUOTES, 'UTF-8'); ?>">
+<link rel="stylesheet" href="<?php echo htmlspecialchars($sfbc_voice_css, ENT_QUOTES, 'UTF-8'); ?>">
 
 <div id="sfbcChatWidget">
     <!-- Floating Toggle Button -->
@@ -72,6 +86,10 @@ $sfbc_widget_cfg = [
                         <option value="Arabic" style="color:#0f172a;">العربية (Arabic)</option>
                     </select>
                 </div>
+                <!-- Start Real-Time AI Voice Conversation Button -->
+                <button id="sfbcHeaderVoiceBtn" class="sfbc-header-icon-btn sfbc-voice-launch-btn" type="button" onclick="window.sfbcStopDictation && window.sfbcStopDictation(); window.sfbcOpenVoiceMode && window.sfbcOpenVoiceMode(true)" aria-label="Start Voice" title="Start Voice (Live AI Conversation)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true" style="pointer-events:none;"><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="18" y1="10.5" x2="18" y2="13.5"/></svg>
+                </button>
                 <!-- Expand / Make Big Button -->
                 <button id="sfbcExpandBtn" class="sfbc-header-icon-btn" type="button" onclick="window.sfbcToggleExpand()" aria-label="Expand chat window" title="Make Bigger / Expand">
                     <svg id="sfbcIconExpand" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="display:block; pointer-events:none;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -436,20 +454,198 @@ $sfbc_widget_cfg = [
 
         <!-- Input Area -->
         <div class="sfbc-composer-dock">
-            <div class="sfbc-input-pill">
+            <div class="sfbc-input-pill" id="sfbcInputPill">
                 <input type="text" id="sfbcChatInput" maxlength="500" placeholder="Ask about rooms, dates, rates, policies..." onkeypress="if(event.key==='Enter') sfbcSendMessage();">
-                <button type="button" class="sfbc-send-btn" onclick="sfbcSendMessage()">
-                    <span>Send</span>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+
+                <!-- ChatGPT-Style Live Voice Dictation Recording Bar (shown while dictating) -->
+                <div id="sfbcDictateBar" class="sfbc-dictate-bar" hidden aria-label="Voice Dictation recording">
+                    <span class="sfbc-dictate-rec-dot" aria-hidden="true"></span>
+                    <span id="sfbcDictateTimer" class="sfbc-dictate-timer">0:00</span>
+                    <div id="sfbcDictateBars" class="sfbc-dictate-bars" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <span id="sfbcDictateBusyText" class="sfbc-dictate-busy-text" hidden>Converting speech to text...</span>
+                    <button type="button" id="sfbcDictateCancelBtn" class="sfbc-dictate-action-btn is-cancel" onclick="window.sfbcCancelDictation && window.sfbcCancelDictation()" aria-label="Cancel dictation" title="Cancel dictation">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                    <button type="button" id="sfbcDictateDoneBtn" class="sfbc-dictate-action-btn is-confirm" onclick="window.sfbcConfirmDictation && window.sfbcConfirmDictation()" aria-label="Convert speech to text" title="Convert speech to editable text">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Voice Dictation (Speech-to-Text into editable input) -->
+                <button type="button" id="sfbcDictateBtn" class="sfbc-dictate-btn" onclick="window.sfbcToggleDictation && window.sfbcToggleDictation()" aria-pressed="false" aria-label="Voice Dictation (Speech-to-Text)" title="Voice Dictation — Converts your voice into editable text">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                </button>
+                <!-- Voice Mode (Real-Time Live AI Voice Conversation) -->
+                <button type="button" id="sfbcComposerVoiceBtn" class="sfbc-composer-voice-btn" onclick="window.sfbcStopDictation && window.sfbcStopDictation(); window.sfbcOpenVoiceMode && window.sfbcOpenVoiceMode(true)" aria-label="Voice Mode" title="Voice Mode — Real-time voice conversation with AI">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="18" y1="10.5" x2="18" y2="13.5"/></svg>
+                </button>
+                <!-- Send Message (appears when text is typed or dictated) -->
+                <button type="button" id="sfbcSendBtn" class="sfbc-send-btn" onclick="sfbcSendMessage()" hidden aria-label="Send message" title="Send message">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
                 </button>
             </div>
+            <div id="sfbcDictateStatus" class="sfbc-dictate-status" role="status" aria-live="polite" hidden></div>
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:#8B7366; padding:0 4px;">
                 <span>Chats stored to improve service (<a href="../terms.php#privacy" style="text-decoration:underline; color:#6B4F42;">Privacy Policy</a>)</span>
                 <button type="button" onclick="sfbcTogglePanel('handoff')" style="background:none; border:none; color:#84563C; font-weight:700; text-decoration:underline; cursor:pointer; font-size:10.5px; padding:0;">Need a human?</button>
             </div>
         </div>
+
+        <!-- Inline ChatGPT-Style Real-Time Multilingual AI Voice Mode (Docked Inside Chat Box) -->
+        <section id="sfbcVoicePanel" class="sfbc-voice-panel" aria-labelledby="sfbcVoiceTitle" data-voice-state="idle" hidden>
+            <div class="sfbc-voice-shell">
+                <!-- Minimalist Floating Top Header -->
+                <div class="sfbc-voice-header">
+                    <div class="sfbc-voice-brand">
+                        <span class="sfbc-voice-brand-dot" aria-hidden="true"></span>
+                        <h2 id="sfbcVoiceTitle" class="sfbc-voice-title">Santa Fe Voice</h2>
+                    </div>
+
+                    <div class="sfbc-voice-header-actions">
+                        <div class="sfbc-voice-lang-wrap" title="Choose conversation language">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                            <select id="sfbcVoiceLangSelect" aria-label="Voice conversation language">
+                                <option value="">Auto-Detect</option>
+                                <option value="English">English</option>
+                                <option value="Tagalog">Filipino / Tagalog</option>
+                                <option value="Cebuano / Bisaya">Cebuano / Bisaya</option>
+                                <option value="Korean">한국어 (Korean)</option>
+                                <option value="Japanese">日本語 (Japanese)</option>
+                                <option value="Chinese">中文 (Chinese)</option>
+                                <option value="Spanish">Español (Spanish)</option>
+                                <option value="French">Français (French)</option>
+                                <option value="German">Deutsch (German)</option>
+                                <option value="Russian">Русский (Russian)</option>
+                                <option value="Arabic">العربية (Arabic)</option>
+                            </select>
+                        </div>
+
+                        <button type="button" id="sfbcVoiceTranscriptToggleBtn" class="sfbc-voice-ghost-btn" aria-pressed="true" aria-label="Toggle live captions" title="Show/Hide live captions">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        </button>
+
+                        <button type="button" id="sfbcVoiceFullscreenBtn" class="sfbc-voice-ghost-btn" aria-pressed="false" aria-label="Toggle full-screen voice mode" title="Expand to full screen">
+                            <svg id="sfbcVoiceFsExpandIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                            <svg id="sfbcVoiceFsShrinkIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        </button>
+
+                        <button type="button" id="sfbcVoiceSwitchTextBtn" class="sfbc-voice-ghost-btn" aria-label="Switch back to Text Mode" title="Switch to Text Mode">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 16h8"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Actionable Error Banner -->
+                <div id="sfbcVoiceErrorBanner" class="sfbc-voice-error" role="alert" hidden>
+                    <span id="sfbcVoiceErrorMsg"></span>
+                </div>
+
+                <!-- Pure-Black Stage: Live Transcript Above + Iconic ChatGPT Cloud Orb Below -->
+                <div class="sfbc-voice-stage">
+                    <!-- Live Scrolling Transcript (ChatGPT conversation style above orb) -->
+                    <div id="sfbcVoiceTranscriptWrap" class="sfbc-voice-transcript-wrap is-empty">
+                        <div id="sfbcVoiceTranscript" class="sfbc-voice-transcript" aria-label="Live voice conversation transcript" tabindex="0"></div>
+                    </div>
+
+                    <!-- Live Booking / Room Cards returned during voice tool calls -->
+                    <div id="sfbcVoiceActionCards" class="sfbc-voice-action-cards" hidden></div>
+
+                    <!-- Playful Animated Running Stickman along Santa Fe Shoreline -->
+                    <div class="sfbc-voice-runner-strip" aria-hidden="true">
+                        <canvas id="sfbcVoiceRunnerCanvas" width="380" height="58"></canvas>
+                    </div>
+
+                    <!-- Centered ChatGPT Sky-Cloud Orb -->
+                    <div class="sfbc-voice-orb-cluster">
+                        <button type="button" id="sfbcVoiceOrbBtn" class="sfbc-voice-orb-btn" aria-label="AI Voice Orb — tap to start, send, or interrupt">
+                            <canvas id="sfbcVoiceOrbCanvas" width="180" height="180" aria-hidden="true"></canvas>
+                        </button>
+
+                        <div id="sfbcVoiceWaveBars" class="sfbc-voice-wave-bars" aria-hidden="true">
+                            <span class="sfbc-wave-bar"></span>
+                            <span class="sfbc-wave-bar"></span>
+                            <span class="sfbc-wave-bar"></span>
+                            <span class="sfbc-wave-bar"></span>
+                            <span class="sfbc-wave-bar"></span>
+                        </div>
+
+                        <div class="sfbc-voice-status-group" aria-live="polite" aria-atomic="true">
+                            <p id="sfbcVoiceStatusText" class="sfbc-voice-status-text">Ready to talk</p>
+                            <p id="sfbcVoiceStatusSubtext" class="sfbc-voice-status-subtext">Speak or type anytime</p>
+                        </div>
+
+                        <div id="sfbcVoiceLiveCaption" class="sfbc-voice-live-caption" aria-live="polite"></div>
+                    </div>
+                </div>
+
+                <!-- ChatGPT-Style Bottom Pill Dock (+ Menu · Type · Mic/Mute · Blue End ×) -->
+                <div class="sfbc-voice-footer">
+                    <!-- Floating Audio & Options Popover (Opened via + button) -->
+                    <div id="sfbcVoiceMoreMenu" class="sfbc-voice-more-menu" role="dialog" aria-label="Voice audio controls" hidden>
+                        <div class="sfbc-voice-more-row">
+                            <button type="button" id="sfbcVoiceSpeakerBtn" class="sfbc-voice-mini-btn" aria-pressed="false" title="Mute AI voice">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                                <span>Speaker</span>
+                            </button>
+
+                            <label class="sfbc-voice-volume-wrap" for="sfbcVoiceVolumeSlider">
+                                <span class="sfbc-sr-only">AI Voice Volume</span>
+                                <input type="range" id="sfbcVoiceVolumeSlider" min="0" max="100" value="92" aria-label="AI voice playback volume">
+                            </label>
+                        </div>
+
+                        <div class="sfbc-voice-more-divider"></div>
+
+                        <div class="sfbc-voice-more-actions">
+                            <button type="button" id="sfbcVoicePauseAudioBtn" class="sfbc-voice-menu-item" disabled title="Pause AI voice playback">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                                <span>Pause Audio</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Signature ChatGPT Pill Bar -->
+                    <div class="sfbc-voice-pill-dock" role="group" aria-label="Voice conversation controls">
+                        <!-- Plus Button (Audio Playback Controls Popover) -->
+                        <button type="button" id="sfbcVoiceMoreBtn" class="sfbc-voice-pill-plus" aria-expanded="false" aria-controls="sfbcVoiceMoreMenu" aria-label="Audio and voice controls" title="Speaker volume & audio controls">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </button>
+
+                        <!-- Live Type Input right inside Voice Mode -->
+                        <input type="text" id="sfbcVoiceTextInput" class="sfbc-voice-type-input" placeholder="Type" autocomplete="off" maxlength="600" aria-label="Type a message during voice conversation">
+
+                        <!-- Optional Quick Send Arrow (visible when guest types text) -->
+                        <button type="button" id="sfbcVoiceTextSendBtn" class="sfbc-voice-pill-send" hidden aria-label="Send typed message" title="Send message">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                        </button>
+
+                        <!-- Start Voice Conversation (shown when idle/disconnected) -->
+                        <button type="button" id="sfbcVoiceStartBtn" class="sfbc-voice-pill-circle is-mic" aria-label="Start Voice Conversation" title="Start Voice">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="18" y1="10.5" x2="18" y2="13.5"/></svg>
+                        </button>
+
+                        <!-- Microphone Mute / Unmute (shown while connected) -->
+                        <button type="button" id="sfbcVoiceMuteBtn" class="sfbc-voice-pill-circle is-mic" aria-pressed="false" hidden aria-label="Mute or unmute microphone" title="Mute microphone">
+                            <svg class="sfbc-mic-on-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                            <svg class="sfbc-mic-off-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                        </button>
+
+                        <!-- ChatGPT Blue Close / End Conversation Button -->
+                        <button type="button" id="sfbcVoiceEndBtn" class="sfbc-voice-pill-circle is-end-blue" aria-label="End voice conversation" title="End voice conversation">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
     </div>
 </div>
 
 <script>window.SFBC_CHATBOT_CONFIG = <?php echo json_encode($sfbc_widget_cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>
 <script src="<?php echo htmlspecialchars($sfbc_widget_js, ENT_QUOTES, 'UTF-8'); ?>"></script>
+<script src="<?php echo htmlspecialchars($sfbc_voice_orb_js, ENT_QUOTES, 'UTF-8'); ?>"></script>
+<script src="<?php echo htmlspecialchars($sfbc_voice_js, ENT_QUOTES, 'UTF-8'); ?>"></script>

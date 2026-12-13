@@ -1577,7 +1577,7 @@ img.logo-circle {
 
 .btn-primary:hover,
 .btn-new-res-top:hover {
-    background: linear-gradient(135deg, #6B442E 0%, #84563C 100%);
+    background: #7C533C;
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(132, 86, 60, 0.35);
 }

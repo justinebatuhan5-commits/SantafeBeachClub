@@ -1,4 +1,9 @@
 /* Shared mobile layouts. Print styles and desktop page layouts stay independent. */
+:root {
+    --sfbc-brown: #84563C;
+    --sfbc-on-brown: #FFF3E4;
+}
+
 @media screen and (max-width: 1024px) {
     html { -webkit-text-size-adjust: 100%; }
     body:has(.otp-wrapper) { overflow-y: auto; overflow-x: hidden; }

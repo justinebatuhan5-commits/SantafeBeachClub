@@ -7,7 +7,16 @@ require_once __DIR__ . '/../helpers/password_helper.php';
 
 // Connection bootstrap only. Schema and catalog changes belong in
 // backend/scripts/migrate.php and must never be triggered by an HTTP request.
-$is_local_env = in_array($_SERVER['HTTP_HOST'] ?? '127.0.0.1', ['localhost', '127.0.0.1', '::1'], true);
+$raw_http_host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '127.0.0.1')));
+$host_only = str_starts_with($raw_http_host, '[')
+    ? trim((string)preg_replace('/^\[([^\]]+)\](?::\d+)?$/', '$1', $raw_http_host))
+    : explode(':', $raw_http_host)[0];
+$is_private_lan_ip = filter_var($host_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+    && filter_var($host_only, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+$is_local_env = in_array($host_only, ['localhost', '127.0.0.1', '::1'], true)
+    || $is_private_lan_ip
+    || str_ends_with($host_only, '.local')
+    || str_ends_with($host_only, '.trycloudflare.com');
 mysqli_report(MYSQLI_REPORT_OFF);
 $conn = null;
 $cloud_connect_error = null;

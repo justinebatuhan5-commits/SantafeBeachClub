@@ -101,7 +101,7 @@ body.contact-page {
 
 /* Left Panel: Espresso-Bronze Hospitality Column */
 .contact-details {
-    background: linear-gradient(155deg, #3A251A 0%, #523627 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FAF4ED;
     padding: clamp(30px, 4vw, 46px);
     display: flex;
@@ -111,7 +111,7 @@ body.contact-page {
 }
 
 .contact-details .contact-eyebrow {
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 .contact-details h2 {
@@ -125,7 +125,7 @@ body.contact-page {
 
 .contact-details .contact-intro {
     margin: 0;
-    color: rgba(250, 244, 237, 0.82);
+    color: var(--sfbc-on-brown, #FFF3E4);
     font-size: 14.5px;
     line-height: 1.7;
 }
@@ -159,7 +159,7 @@ body.contact-page {
     border-radius: 50%;
     background: rgba(231, 200, 166, 0.14);
     border: 1px solid rgba(231, 200, 166, 0.28);
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -176,7 +176,7 @@ body.contact-page {
     font-weight: 700;
     letter-spacing: 0.9px;
     text-transform: uppercase;
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 
 .contact-info-text p {
@@ -194,7 +194,7 @@ body.contact-page {
 }
 
 .contact-info-text a:hover {
-    color: #EFD2AE;
+    color: var(--sfbc-on-brown, #FFF3E4);
     text-decoration: underline;
 }
 
@@ -203,7 +203,7 @@ body.contact-page {
     align-items: center;
     gap: 7px;
     margin-top: 8px;
-    color: #EFD2AE !important;
+    color: var(--sfbc-on-brown, #FFF3E4) !important;
     font-size: 13px;
     font-weight: 600;
 }
@@ -212,7 +212,7 @@ body.contact-page {
     margin-top: auto;
     padding: 20px 22px;
     border-radius: 14px;
-    background: rgba(20, 12, 8, 0.3);
+    background: rgba(255, 250, 243, 0.05);
     border: 1px solid rgba(231, 200, 166, 0.2);
 }
 
@@ -222,7 +222,7 @@ body.contact-page {
     font-weight: 700;
     letter-spacing: 1.8px;
     text-transform: uppercase;
-    color: #E7C8A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 12px;
 }
 
@@ -235,7 +235,7 @@ body.contact-page {
 .contact-hours-item span {
     display: block;
     font-size: 11px;
-    color: rgba(250, 244, 237, 0.72);
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 2px;
 }
 
@@ -373,7 +373,7 @@ body.contact-page {
 }
 
 .contact-page .btn-submit:hover:not(:disabled) {
-    background: linear-gradient(135deg, #B57F4F 0%, #63422F 100%);
+    background: #7C533C;
     transform: translateY(-1px);
     box-shadow: 0 11px 26px rgba(124, 83, 60, 0.32);
 }
@@ -515,7 +515,7 @@ body.contact-page {
 }
 
 .contact-btn-primary:hover {
-    background: linear-gradient(135deg, #B57F4F 0%, #63422F 100%);
+    background: #7C533C;
     transform: translateY(-1px);
     box-shadow: 0 10px 24px rgba(124, 83, 60, 0.3);
 }

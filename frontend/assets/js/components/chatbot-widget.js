@@ -359,6 +359,12 @@
                 if (els.inputEl) els.inputEl.focus();
             }, 60);
         } else {
+            if (typeof window.sfbcStopDictation === 'function') {
+                window.sfbcStopDictation();
+            }
+            if (window.sfbcVoiceAssistant && window.sfbcVoiceAssistant.isOpen) {
+                window.sfbcVoiceAssistant.closePanel(false);
+            }
             els.chatBox.style.setProperty('display', 'none', 'important');
             els.chatBox.classList.remove('sfbc-open');
             if (els.widget) els.widget.classList.remove('is-chat-open');
@@ -851,6 +857,41 @@
         setChip('sfbcChipDir', dict.dir, dict.dirQ);
         setChip('sfbcChipOtp', dict.otp, null);
         setChip('sfbcChipStaff', dict.staff, null);
+
+        if (typeof window.sfbcSyncLanguageToVoice === 'function') {
+            window.sfbcSyncLanguageToVoice(lang || '');
+        }
+    };
+
+    window.sfbcSyncLanguageFromVoice = function(lang) {
+        const langSelect = document.getElementById('sfbcLangSelect');
+        const nextVal = String(lang || '');
+        if (langSelect && langSelect.value !== nextVal) {
+            langSelect.value = nextVal;
+        }
+        const key = SFBC_UI_I18N[nextVal] ? nextVal : 'English';
+        const dict = SFBC_UI_I18N[key];
+        const inputEl = document.getElementById('sfbcChatInput');
+        if (inputEl && !sfbcLiveStaffActive) {
+            inputEl.placeholder = dict.placeholder;
+        }
+    };
+
+    window.sfbcAppendVoiceTranscript = function(role, text, messageId) {
+        const clean = String(text || '').trim();
+        if (!clean) return;
+        const mid = Number(messageId || 0);
+        if (mid > 0) {
+            if (sfbcRenderedServerIds.has(mid)) {
+                return;
+            }
+            sfbcRenderedServerIds.add(mid);
+            if (mid > sfbcLastSyncedId) {
+                sfbcLastSyncedId = mid;
+            }
+        }
+        const sender = role === 'user' ? 'user' : 'model';
+        appendBubble(clean, sender, sender === 'model' ? mid : 0);
     };
 
     window.sfbcUpdateContextBar = function(ctx) {
@@ -915,11 +956,17 @@
     };
 
     window.sfbcSendMessage = async function() {
+        if (typeof window.sfbcStopDictation === 'function') {
+            window.sfbcStopDictation();
+        }
         const els = getChatEls();
         if (!els.inputEl) return;
         const text = els.inputEl.value.trim();
         if (!text) return;
         els.inputEl.value = '';
+        if (typeof window.sfbcSyncComposerButtons === 'function') {
+            window.sfbcSyncComposerButtons();
+        }
 
         const userWrapper = appendBubble(text, 'user');
         const typingId = sfbcLiveStaffActive ? null : appendTypingIndicator();
@@ -1255,6 +1302,453 @@
         if (!id) return;
         const el = document.getElementById(id);
         if (el) el.remove();
+    }
+
+    // ── ChatGPT-Style AI Voice Dictation (Speech-to-Text / ASR) & Voice Mode Separation ──
+    const VOICE_DRIVER = cfg.voiceBackendDriver === 'laravel' ? 'laravel' : 'php';
+
+    function resolveVoiceTranscribeUrl() {
+        if (VOICE_DRIVER === 'laravel') {
+            return (cfg.laravelVoiceBaseUrl || '/api/v1/voice') + '/transcribe';
+        }
+        const path = window.location.pathname || '';
+        return path.indexOf('/frontend/') !== -1
+            ? '../backend/api/voice_assistant_api.php'
+            : 'backend/api/voice_assistant_api.php';
+    }
+
+    let sfbcIsDictating = false;
+    let sfbcIsTranscribing = false;
+    let sfbcDictateStream = null;
+    let sfbcDictateAudioCtx = null;
+    let sfbcDictateAnalyser = null;
+    let sfbcDictateProcessor = null;
+    let sfbcDictateSilentGain = null;
+    let sfbcDictatePcmChunks = [];
+    let sfbcDictateSourceRate = 48000;
+    let sfbcDictateRaf = null;
+    let sfbcDictateTimerId = null;
+    let sfbcDictateStartedAt = 0;
+    let sfbcDictateStatusTimer = null;
+
+    function sfbcSetDictateStatus(msg, isError, autoHideMs) {
+        const el = document.getElementById('sfbcDictateStatus');
+        if (!el) return;
+        if (sfbcDictateStatusTimer) {
+            clearTimeout(sfbcDictateStatusTimer);
+            sfbcDictateStatusTimer = null;
+        }
+        if (!msg) {
+            el.hidden = true;
+            el.textContent = '';
+            el.classList.remove('is-error');
+            return;
+        }
+        el.textContent = msg;
+        el.classList.toggle('is-error', Boolean(isError));
+        el.hidden = false;
+        if (autoHideMs > 0) {
+            sfbcDictateStatusTimer = setTimeout(function() {
+                el.hidden = true;
+                el.textContent = '';
+                el.classList.remove('is-error');
+            }, autoHideMs);
+        }
+    }
+
+    function sfbcUpdateDictateBarUI(mode) {
+        // mode: 'idle' | 'recording' | 'transcribing'
+        const pill = document.getElementById('sfbcInputPill');
+        const bar = document.getElementById('sfbcDictateBar');
+        const barsEl = document.getElementById('sfbcDictateBars');
+        const busyEl = document.getElementById('sfbcDictateBusyText');
+        const cancelBtn = document.getElementById('sfbcDictateCancelBtn');
+        const doneBtn = document.getElementById('sfbcDictateDoneBtn');
+        const btn = document.getElementById('sfbcDictateBtn');
+
+        const active = (mode === 'recording' || mode === 'transcribing');
+        if (pill) pill.classList.toggle('is-dictating-bar', active);
+        if (bar) {
+            bar.hidden = !active;
+            bar.classList.toggle('is-transcribing', mode === 'transcribing');
+        }
+        if (barsEl) barsEl.hidden = (mode !== 'recording');
+        if (busyEl) busyEl.hidden = (mode !== 'transcribing');
+        if (cancelBtn) cancelBtn.disabled = (mode === 'transcribing');
+        if (doneBtn) doneBtn.disabled = (mode === 'transcribing');
+        if (btn) {
+            btn.classList.toggle('is-dictating', mode === 'recording');
+            btn.setAttribute('aria-pressed', String(active));
+        }
+    }
+
+    function sfbcReleaseDictateMedia() {
+        if (sfbcDictateRaf !== null) {
+            cancelAnimationFrame(sfbcDictateRaf);
+            sfbcDictateRaf = null;
+        }
+        if (sfbcDictateTimerId !== null) {
+            clearInterval(sfbcDictateTimerId);
+            sfbcDictateTimerId = null;
+        }
+        if (sfbcDictateProcessor) {
+            try { sfbcDictateProcessor.disconnect(); } catch (e) {}
+            sfbcDictateProcessor.onaudioprocess = null;
+            sfbcDictateProcessor = null;
+        }
+        if (sfbcDictateSilentGain) {
+            try { sfbcDictateSilentGain.disconnect(); } catch (e) {}
+            sfbcDictateSilentGain = null;
+        }
+        if (sfbcDictateStream) {
+            try {
+                sfbcDictateStream.getTracks().forEach(function(t) { t.stop(); });
+            } catch (e) {}
+            sfbcDictateStream = null;
+        }
+        if (sfbcDictateAudioCtx) {
+            try { sfbcDictateAudioCtx.close(); } catch (e) {}
+            sfbcDictateAudioCtx = null;
+        }
+        sfbcDictateAnalyser = null;
+    }
+
+    /**
+     * Encode captured Float32 PCM chunks into a standard 16kHz 16-bit mono RIFF WAV Blob
+     * with gentle automatic gain normalization for quiet laptop/phone microphones.
+     */
+    function sfbcEncodePcmToWavBlob(floatChunks, sourceSampleRate) {
+        const targetRate = 16000;
+        let totalIn = 0;
+        for (let i = 0; i < floatChunks.length; i++) {
+            totalIn += floatChunks[i].length;
+        }
+        if (totalIn < 1600) {
+            return null;
+        }
+
+        const merged = new Float32Array(totalIn);
+        let offset = 0;
+        for (let i = 0; i < floatChunks.length; i++) {
+            merged.set(floatChunks[i], offset);
+            offset += floatChunks[i].length;
+        }
+
+        // Downsample smoothly to 16kHz using box-averaging
+        const ratio = Math.max(1, sourceSampleRate / targetRate);
+        const outLen = Math.max(1, Math.floor(totalIn / ratio));
+        const downsampled = new Float32Array(outLen);
+        let peak = 0;
+        for (let i = 0; i < outLen; i++) {
+            const start = Math.floor(i * ratio);
+            const end = Math.min(totalIn, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+            let sum = 0;
+            for (let j = start; j < end; j++) {
+                sum += merged[j];
+            }
+            const val = sum / (end - start);
+            downsampled[i] = val;
+            const abs = Math.abs(val);
+            if (abs > peak) peak = abs;
+        }
+
+        // Normalize quiet mics up to ~0.72 peak (capped at 6x gain to avoid amplifying pure silence)
+        let gain = 1.0;
+        if (peak >= 0.004 && peak < 0.45) {
+            gain = Math.min(6.0, 0.72 / peak);
+        }
+
+        const dataBytes = outLen * 2;
+        const buffer = new ArrayBuffer(44 + dataBytes);
+        const view = new DataView(buffer);
+
+        const writeStr = function(pos, str) {
+            for (let i = 0; i < str.length; i++) {
+                view.setUint8(pos + i, str.charCodeAt(i));
+            }
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataBytes, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);          // PCM chunk size
+        view.setUint16(20, 1, true);           // Linear PCM
+        view.setUint16(22, 1, true);           // Mono
+        view.setUint32(24, targetRate, true);  // 16000 Hz
+        view.setUint32(28, targetRate * 2, true); // Byte rate
+        view.setUint16(32, 2, true);           // Block align
+        view.setUint16(34, 16, true);          // 16-bit
+        writeStr(36, 'data');
+        view.setUint32(40, dataBytes, true);
+
+        let p = 44;
+        for (let i = 0; i < outLen; i++) {
+            let s = downsampled[i] * gain;
+            if (s > 1) s = 1;
+            else if (s < -1) s = -1;
+            view.setInt16(p, s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7FFF), true);
+            p += 2;
+        }
+
+        return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function sfbcBlobToBase64(blob) {
+        return new Promise(function(resolve, reject) {
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                const res = String(reader.result || '');
+                const commaIdx = res.indexOf(',');
+                resolve(commaIdx !== -1 ? res.slice(commaIdx + 1) : res);
+            };
+            reader.onerror = function() {
+                reject(new Error('Failed to read recorded audio.'));
+            };
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function sfbcStartDictatePipeline(stream) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+            throw new Error('Web Audio API unavailable');
+        }
+
+        sfbcDictateAudioCtx = new AudioCtx();
+        if (sfbcDictateAudioCtx.state === 'suspended') {
+            sfbcDictateAudioCtx.resume().catch(function() {});
+        }
+        sfbcDictateSourceRate = sfbcDictateAudioCtx.sampleRate || 48000;
+
+        const source = sfbcDictateAudioCtx.createMediaStreamSource(stream);
+        sfbcDictateAnalyser = sfbcDictateAudioCtx.createAnalyser();
+        sfbcDictateAnalyser.fftSize = 64;
+        sfbcDictateAnalyser.smoothingTimeConstant = 0.65;
+
+        sfbcDictateProcessor = sfbcDictateAudioCtx.createScriptProcessor(4096, 1, 1);
+        sfbcDictateProcessor.onaudioprocess = function(ev) {
+            if (!sfbcIsDictating) return;
+            const input = ev.inputBuffer.getChannelData(0);
+            sfbcDictatePcmChunks.push(new Float32Array(input));
+        };
+
+        // Route through silent gain so mic audio never echoes back to speakers
+        sfbcDictateSilentGain = sfbcDictateAudioCtx.createGain();
+        sfbcDictateSilentGain.gain.value = 0;
+
+        source.connect(sfbcDictateAnalyser);
+        sfbcDictateAnalyser.connect(sfbcDictateProcessor);
+        sfbcDictateProcessor.connect(sfbcDictateSilentGain);
+        sfbcDictateSilentGain.connect(sfbcDictateAudioCtx.destination);
+
+        // Animate the 18 live waveform bars
+        const barsWrap = document.getElementById('sfbcDictateBars');
+        const spans = barsWrap ? Array.from(barsWrap.querySelectorAll('span')) : [];
+        if (spans.length) {
+            const bins = new Uint8Array(sfbcDictateAnalyser.frequencyBinCount);
+            const history = new Array(spans.length).fill(0.18);
+            let lastPush = 0;
+
+            const tick = function(now) {
+                if (!sfbcIsDictating || !sfbcDictateAnalyser) return;
+                if (now - lastPush >= 65) {
+                    lastPush = now;
+                    sfbcDictateAnalyser.getByteFrequencyData(bins);
+                    let sum = 0;
+                    for (let i = 0; i < bins.length; i++) sum += bins[i];
+                    const norm = Math.min(1, (sum / (bins.length * 255)) * 3.0);
+                    history.shift();
+                    history.push(Math.max(0.16, norm));
+                    for (let i = 0; i < spans.length; i++) {
+                        spans[i].style.transform = 'scaleY(' + history[i].toFixed(2) + ')';
+                        spans[i].style.opacity = (0.42 + history[i] * 0.58).toFixed(2);
+                    }
+                }
+                sfbcDictateRaf = requestAnimationFrame(tick);
+            };
+            sfbcDictateRaf = requestAnimationFrame(tick);
+        }
+    }
+
+    async function sfbcTranscribeRecordedBlob(blob, mimeType) {
+        const els = getChatEls();
+        const lang = (els.langSelect && els.langSelect.value) ? els.langSelect.value : null;
+
+        try {
+            const base64 = await sfbcBlobToBase64(blob);
+            const payload = VOICE_DRIVER === 'laravel'
+                ? { audio_base64: base64, mime_type: mimeType, language: lang }
+                : { action: 'transcribe_audio', audio_base64: base64, mime_type: mimeType, language: lang, csrf_token: CSRF_TOKEN };
+
+            const res = await fetch(resolveVoiceTranscribeUrl(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN,
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const rawText = await res.text();
+            let data = null;
+            try { data = JSON.parse(rawText); } catch (e) {}
+
+            if (!res.ok || !data || !data.success) {
+                const errMsg = (data && data.error)
+                    ? data.error
+                    : 'Could not convert speech to text. Please try again or type your message.';
+                sfbcSetDictateStatus(errMsg, true, 5000);
+                return;
+            }
+
+            const dictated = String(data.text || '').trim();
+            if (!dictated) {
+                sfbcSetDictateStatus('No speech detected. Speak clearly closer to your mic, then tap ✓.', false, 3800);
+                return;
+            }
+
+            if (els.inputEl) {
+                const existing = els.inputEl.value.trim();
+                els.inputEl.value = [existing, dictated].filter(Boolean).join(' ').slice(0, 500);
+                window.sfbcSyncComposerButtons();
+                els.inputEl.focus();
+                try {
+                    const endPos = els.inputEl.value.length;
+                    els.inputEl.setSelectionRange(endPos, endPos);
+                } catch (e) {}
+                sfbcSetDictateStatus('Transcribed! Review or edit above, then tap Send.', false, 3500);
+            }
+        } catch (err) {
+            sfbcSetDictateStatus('Network error while converting speech to text. Please try again.', true, 4500);
+        } finally {
+            sfbcIsTranscribing = false;
+            sfbcUpdateDictateBarUI('idle');
+            window.sfbcSyncComposerButtons();
+        }
+    }
+
+    window.sfbcSyncComposerButtons = function() {
+        const inputEl = document.getElementById('sfbcChatInput');
+        const voiceBtn = document.getElementById('sfbcComposerVoiceBtn');
+        const sendBtn = document.getElementById('sfbcSendBtn');
+        if (!inputEl || !voiceBtn || !sendBtn) return;
+        const hasText = Boolean(inputEl.value.trim());
+        sendBtn.hidden = !hasText;
+        voiceBtn.hidden = hasText;
+    };
+
+    window.sfbcCancelDictation = function() {
+        sfbcIsDictating = false;
+        sfbcDictatePcmChunks = [];
+        sfbcReleaseDictateMedia();
+        if (!sfbcIsTranscribing) {
+            sfbcUpdateDictateBarUI('idle');
+        }
+        sfbcSetDictateStatus('', false, 0);
+        window.sfbcSyncComposerButtons();
+    };
+
+    window.sfbcConfirmDictation = function() {
+        if (!sfbcIsDictating) return;
+        sfbcIsDictating = false;
+        const chunks = sfbcDictatePcmChunks.slice();
+        const sampleRate = sfbcDictateSourceRate || 48000;
+        sfbcDictatePcmChunks = [];
+        sfbcReleaseDictateMedia();
+
+        const wavBlob = sfbcEncodePcmToWavBlob(chunks, sampleRate);
+        if (!wavBlob || wavBlob.size < 200) {
+            sfbcIsTranscribing = false;
+            sfbcUpdateDictateBarUI('idle');
+            sfbcSetDictateStatus('Recording was too short. Speak clearly and tap ✓.', false, 3500);
+            return;
+        }
+
+        sfbcIsTranscribing = true;
+        sfbcUpdateDictateBarUI('transcribing');
+        sfbcSetDictateStatus('', false, 0);
+        sfbcTranscribeRecordedBlob(wavBlob, 'audio/wav');
+    };
+
+    window.sfbcStopDictation = function() {
+        window.sfbcCancelDictation();
+    };
+
+    window.sfbcToggleDictation = async function() {
+        if (sfbcIsTranscribing) return;
+        if (sfbcIsDictating) {
+            window.sfbcConfirmDictation();
+            return;
+        }
+
+        if (!window.isSecureContext) {
+            sfbcSetDictateStatus('Microphone requires HTTPS on mobile. Open via https:// or enable this Wi-Fi IP in browser flags.', true, 6000);
+            return;
+        }
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            sfbcSetDictateStatus('Voice Dictation requires microphone access in your browser.', true, 4500);
+            return;
+        }
+
+        sfbcSetDictateStatus('', false, 0);
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true,
+                    channelCount: 1,
+                },
+                video: false,
+            });
+
+            sfbcDictateStream = stream;
+            sfbcDictatePcmChunks = [];
+            sfbcIsDictating = true;
+            sfbcDictateStartedAt = Date.now();
+            const timerEl = document.getElementById('sfbcDictateTimer');
+            if (timerEl) timerEl.textContent = '0:00';
+
+            sfbcUpdateDictateBarUI('recording');
+            sfbcStartDictatePipeline(stream);
+
+            sfbcDictateTimerId = setInterval(function() {
+                if (!sfbcIsDictating) return;
+                const sec = Math.floor((Date.now() - sfbcDictateStartedAt) / 1000);
+                if (timerEl) {
+                    const m = Math.floor(sec / 60);
+                    const s = sec % 60;
+                    timerEl.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+                }
+                if (sec >= 45) {
+                    window.sfbcConfirmDictation();
+                }
+            }, 300);
+        } catch (err) {
+            sfbcReleaseDictateMedia();
+            sfbcIsDictating = false;
+            sfbcDictatePcmChunks = [];
+            sfbcUpdateDictateBarUI('idle');
+            const name = err && err.name ? err.name : '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                sfbcSetDictateStatus('Microphone access blocked. Allow microphone permission in your browser to dictate.', true, 5000);
+            } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                sfbcSetDictateStatus('No microphone found for Voice Dictation.', true, 4500);
+            } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+                sfbcSetDictateStatus('Microphone is currently in use by another app.', true, 4500);
+            } else {
+                sfbcSetDictateStatus('Could not access microphone for Voice Dictation.', true, 4500);
+            }
+        }
+    };
+
+    const sfbcInputForSync = document.getElementById('sfbcChatInput');
+    if (sfbcInputForSync) {
+        sfbcInputForSync.addEventListener('input', window.sfbcSyncComposerButtons);
+        window.sfbcSyncComposerButtons();
     }
 
     // Attach immediate click handler

@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY', ''),
+        'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),
+        'live_model' => env('GEMINI_LIVE_MODEL', 'gemini-4-live'),
+        'live_voice' => env('GEMINI_LIVE_VOICE', 'Sulafat'),
+        'live_session_ttl_minutes' => (int) env('GEMINI_LIVE_SESSION_TTL_MINUTES', 15),
+    ],
+
 ];

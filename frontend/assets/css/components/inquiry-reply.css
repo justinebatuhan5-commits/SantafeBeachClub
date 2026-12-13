@@ -584,7 +584,7 @@
     border-radius: 14px 14px 14px 4px;
 }
 .sf-thread-item.is-staff .sf-bubble {
-    background: #7C4D34;
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     border: 1px solid #6D432C;
     border-radius: 14px 14px 4px 14px;
@@ -671,7 +671,7 @@
     transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 .sf-suggest-chip:hover {
-    background: #7C4D34;
+    background: var(--sfbc-brown, #84563C);
     border-color: #7C4D34;
     color: #FFFFFF;
     transform: translateY(-1px);
@@ -751,7 +751,7 @@
     transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
 }
 .sf-btn-send {
-    background: #7C4D34;
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
 }
 .sf-btn-send:hover {

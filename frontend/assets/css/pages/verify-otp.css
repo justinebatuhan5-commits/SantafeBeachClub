@@ -301,7 +301,7 @@ body.portal-admin .otp-expiry-track {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: var(--brand-wood);
+    background: var(--sfbc-brown, #84563C);
     transition: width 0.5s linear, background-color 0.25s ease;
 }
 
@@ -488,7 +488,7 @@ body.portal-admin .otp-inputs .security-field-error {
     padding: 15px 22px;
     border: none;
     border-radius: 14px;
-    background: linear-gradient(135deg, #5C4033, #3F2B22);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFFFF;
     font-family: 'Outfit', sans-serif;
     font-size: 15.5px;
@@ -506,7 +506,7 @@ body.portal-admin .otp-inputs .security-field-error {
 .btn-verify:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 10px 26px rgba(92, 64, 51, 0.42);
-    background: linear-gradient(135deg, #4E362B, #33231B);
+    background: #7C533C;
 }
 
 .btn-verify:disabled {

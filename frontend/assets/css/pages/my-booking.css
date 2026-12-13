@@ -59,7 +59,7 @@
     overflow: hidden;
 }
 .lookup-card-header {
-    background: linear-gradient(160deg, #7C533C 0%, #4e3226 100%);
+    background: var(--sfbc-brown, #84563C);
     padding: 36px 36px 28px;
     color: #fff;
     text-align: center;
@@ -75,7 +75,7 @@
 }
 .lookup-card-header p {
     font-size: 13px;
-    opacity: 0.75;
+    opacity: 0.95;
     margin: 0;
 }
 .lookup-card-body {
@@ -129,7 +129,7 @@
     justify-content: center;
     gap: 8px;
 }
-.btn-lookup:hover { background: #5C3D2B; }
+.btn-lookup:hover { background: #84563C; }
 .btn-lookup:disabled { background: #B08060; cursor: not-allowed; }
 .lookup-error {
     display: flex;
@@ -361,7 +361,7 @@
     font-weight: 700;
     transition: background 0.2s;
 }
-.btn-download-qr:hover { background: #5C3D2B; }
+.btn-download-qr:hover { background: #84563C; }
 
 /* ── Action buttons ── */
 .portal-actions {
@@ -385,7 +385,7 @@
     border: none;
 }
 .btn-action-primary { background: #7C533C; color: #fff; }
-.btn-action-primary:hover { background: #5C3D2B; }
+.btn-action-primary:hover { background: #84563C; }
 .btn-action-outline { background: #fff; color: #374151; border: 1.5px solid #E5E7EB; }
 .btn-action-outline:hover { border-color: #7C533C; color: #7C533C; }
 .btn-action-danger { background: #FEF2F2; color: #DC2626; border: 1.5px solid #FCA5A5; }
@@ -579,7 +579,7 @@
     overflow: hidden;
     padding: 32px 34px;
     margin-bottom: 24px;
-    background: linear-gradient(135deg, #3E271C 0%, #5C3D2B 58%, #7C533C 100%);
+    background: var(--sfbc-brown, #84563C);
     border: 1px solid #6D4B37;
     border-radius: 22px;
     box-shadow: 0 16px 38px rgba(52, 33, 22, 0.16);
@@ -600,7 +600,7 @@
     font-weight: 700;
     letter-spacing: 2.6px;
     text-transform: uppercase;
-    color: #E7C9A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin: 0 0 8px;
 }
 .booking-account-page .portal-welcome {
@@ -622,7 +622,7 @@
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: #EBD8C5;
+    color: var(--sfbc-on-brown, #FFF3E4);
 }
 .booking-account-page .portal-reference strong {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -636,7 +636,7 @@
 }
 .booking-account-page .portal-hero-stay {
     font-size: 13px;
-    color: #F4E6D6;
+    color: var(--sfbc-on-brown, #FFF3E4);
     padding-left: 14px;
     border-left: 1px solid rgba(255, 245, 228, 0.25);
 }
@@ -890,7 +890,7 @@
 }
 .booking-account-page .qr-pass-top {
     padding: 16px 22px;
-    background: linear-gradient(135deg, #4A3022 0%, #6D4732 100%);
+    background: var(--sfbc-brown, #84563C);
     color: #FFFDF8;
     display: flex;
     align-items: center;
@@ -903,7 +903,7 @@
     font-weight: 700;
     letter-spacing: 1.8px;
     text-transform: uppercase;
-    color: #E7C9A6;
+    color: var(--sfbc-on-brown, #FFF3E4);
     margin-bottom: 2px;
 }
 .booking-account-page .qr-pass-top h2 {
@@ -952,11 +952,11 @@
     gap: 10px;
 }
 .booking-account-page .btn-pass-primary {
-    background: #2B211B;
+    background: var(--sfbc-brown, #84563C);
     color: #FFFDF8;
 }
 .booking-account-page .btn-pass-primary:hover {
-    background: #1A130F;
+    background: #7C533C;
 }
 .booking-account-page .btn-pass-outline {
     background: #FAF5EE;
@@ -987,7 +987,7 @@
     color: #FFFDF8;
 }
 .booking-account-page .btn-action-primary:hover {
-    background: #5C3D2B;
+    background: #84563C;
 }
 .booking-account-page .btn-action-pay {
     background: #15803D;
@@ -1100,8 +1100,8 @@
 }
 
 .portal-footer {
-    background: #241811;
-    color: #C7B8A8;
+    background: var(--sfbc-brown, #84563C);
+    color: var(--sfbc-on-brown, #FFF3E4);
     text-align: center;
     padding: 20px 16px;
     font-size: 12px;

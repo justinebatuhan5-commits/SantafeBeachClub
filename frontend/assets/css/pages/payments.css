@@ -446,7 +446,7 @@
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: linear-gradient(135deg, #84563c, #643f2b);
+    background: var(--sfbc-brown, #84563C);
     color: #ffffff;
     font-size: 13px;
     font-weight: 800;
