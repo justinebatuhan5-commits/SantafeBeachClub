@@ -146,7 +146,6 @@
 
             this.els = {
                 orbCanvas: document.getElementById('sfbcVoiceOrbCanvas'),
-                runnerCanvas: document.getElementById('sfbcVoiceRunnerCanvas'),
                 orbStageBtn: document.getElementById('sfbcVoiceOrbBtn'),
                 waveBars: document.getElementById('sfbcVoiceWaveBars'),
                 statusText: document.getElementById('sfbcVoiceStatusText'),
@@ -176,7 +175,7 @@
             };
 
             if (window.SfbcVoiceOrb && this.els.orbCanvas) {
-                this.orb = new window.SfbcVoiceOrb(this.els.orbCanvas, this.els.waveBars, this.els.runnerCanvas);
+                this.orb = new window.SfbcVoiceOrb(this.els.orbCanvas, this.els.waveBars);
             }
 
             // Restore persisted language choice

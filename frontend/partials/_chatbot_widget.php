@@ -551,11 +551,6 @@ $sfbc_widget_cfg = [
                     <!-- Live Booking / Room Cards returned during voice tool calls -->
                     <div id="sfbcVoiceActionCards" class="sfbc-voice-action-cards" hidden></div>
 
-                    <!-- Playful Animated Running Stickman along Santa Fe Shoreline -->
-                    <div class="sfbc-voice-runner-strip" aria-hidden="true">
-                        <canvas id="sfbcVoiceRunnerCanvas" width="380" height="58"></canvas>
-                    </div>
-
                     <!-- Centered ChatGPT Sky-Cloud Orb -->
                     <div class="sfbc-voice-orb-cluster">
                         <button type="button" id="sfbcVoiceOrbBtn" class="sfbc-voice-orb-btn" aria-label="AI Voice Orb — tap to start, send, or interrupt">

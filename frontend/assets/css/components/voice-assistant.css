@@ -365,30 +365,6 @@
     font-weight: 700 !important;
 }
 
-/* Animated Running Stickman Coastal Track */
-.sfbc-voice-runner-strip {
-    width: 100% !important;
-    max-width: 560px !important;
-    height: 56px !important;
-    flex-shrink: 0 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    pointer-events: none !important;
-    overflow: hidden !important;
-    padding: 0 6px !important;
-    margin: 0 auto !important;
-}
-
-#sfbcVoiceRunnerCanvas {
-    width: 100% !important;
-    height: 100% !important;
-    display: block !important;
-    background: transparent !important;
-    border: none !important;
-    pointer-events: none !important;
-}
-
 /* Orb Cluster positioned smoothly like ChatGPT Voice Mode */
 .sfbc-voice-orb-cluster {
     display: flex !important;
