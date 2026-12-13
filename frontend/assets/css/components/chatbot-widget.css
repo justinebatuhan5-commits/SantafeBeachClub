@@ -50,39 +50,34 @@
     -webkit-user-select: none !important;
     transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease !important;
 }
+#sfbcChatToggle[aria-expanded="false"] {
+    width: 96px !important;
+    height: 96px !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+#sfbcChatToggle:focus-visible {
+    outline: 3px solid #14796e !important;
+    outline-offset: 2px !important;
+}
 #sfbcChatToggle:hover {
     transform: translateY(-2px) scale(1.05) !important;
-    box-shadow: 0 14px 34px rgba(45, 31, 23, 0.44), 0 0 0 3px rgba(214, 180, 140, 0.45) !important;
 }
 #sfbcChatToggle:active {
     transform: scale(0.95) !important;
 }
-.sfbc-toggle-logo-wrap {
+.sfbc-pet {
     width: 100% !important;
     height: 100% !important;
-    border-radius: 50% !important;
-    overflow: hidden !important;
-    position: relative !important;
-    pointer-events: none !important;
+    filter: drop-shadow(0 3px 2px rgba(45, 31, 23, 0.22));
     display: block !important;
 }
-.sfbc-toggle-logo-img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    display: block !important;
-}
-.sfbc-toggle-status-dot {
-    position: absolute !important;
-    top: 1px !important;
-    right: 1px !important;
-    width: 13px !important;
-    height: 13px !important;
-    border-radius: 50% !important;
-    background: #22C55E !important;
-    border: 2px solid #ffffff !important;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important;
-    pointer-events: none !important;
+@media (prefers-reduced-motion: reduce) {
+    #sfbcChatToggle {
+        transition: none !important;
+        transform: none !important;
+    }
 }
 .sfbc-toggle-unread-badge {
     position: absolute !important;
@@ -878,9 +873,9 @@
         bottom: 14px !important;
         right: 14px !important;
     }
-    #sfbcChatToggle {
-        width: 56px !important;
-        height: 56px !important;
+    #sfbcChatToggle[aria-expanded="false"] {
+        width: 64px !important;
+        height: 64px !important;
     }
     #sfbcChatBox, #sfbcChatBox.sfbc-expanded {
         right: 10px !important;

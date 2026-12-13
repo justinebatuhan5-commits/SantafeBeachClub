@@ -45,10 +45,7 @@ $sfbc_widget_cfg = [
     <!-- Floating Toggle Button -->
     <button id="sfbcChatToggle" type="button" onclick="if(window.sfbcToggleChat){window.sfbcToggleChat();}else{var b=document.getElementById('sfbcChatBox');if(b){b.style.setProperty('display','flex','important');b.classList.add('sfbc-open');}}" aria-label="Toggle AI Guest Assistant" aria-expanded="false" aria-controls="sfbcChatBox" title="Ask Santa Fe AI Concierge">
         <span id="sfbcIconOpen" style="display:block; width:100%; height:100%; position:relative; pointer-events:none;">
-            <span class="sfbc-toggle-logo-wrap">
-                <img src="<?php echo htmlspecialchars($sfbc_logo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Santa Fe Beach Club Concierge" class="sfbc-toggle-logo-img" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='frontend/assets/logo.jpg';}">
-            </span>
-            <span class="sfbc-toggle-status-dot" aria-hidden="true"></span>
+            <img src="<?php echo htmlspecialchars($sfbc_asset_prefix . 'assets/sandy-pet.svg', ENT_QUOTES, 'UTF-8'); ?>" alt="" class="sfbc-pet">
         </span>
         <span id="sfbcToggleUnreadBadge" class="sfbc-toggle-unread-badge" aria-hidden="true"></span>
         <svg id="sfbcIconClose" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none; pointer-events:none;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
