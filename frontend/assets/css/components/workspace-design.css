@@ -35,6 +35,14 @@ html:not([data-design=modern]) :is(.logs-inline-clear-form,.res-inline-new-btn) 
 .guest-dir-toolbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .guest-search-box {position:relative;flex:1 1 220px;max-width:300px;min-width:170px}
 .guest-search-box .search-input {width:100%}
+.stay-shell-card {background:var(--bg-surface,#fff);border-radius:14px;border:1px solid var(--border,#e2e8f0);overflow:hidden}
+.stay-card-top {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border,#e2e8f0)}
+.stay-top-left,.stay-top-right,.stay-meta-pills {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.stay-status-pill {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:12px;font-weight:600}
+.stay-status-dot {width:7px;height:7px;border-radius:50%;background:#16a34a}
+.stay-search-box {position:relative;width:230px;max-width:100%}
+.stay-search-icon {position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;pointer-events:none}
+.stay-search-input {width:100%;height:38px;padding:0 12px 0 34px;border-radius:999px;border:1px solid var(--border,#cbd5e1);background:var(--bg-body,#f8fafc);font-size:13px}
 .design-choice {
     display:flex; align-items:center; justify-content:space-between; gap:8px;
     padding:10px 14px; font-size:14px; color:var(--text-main);
@@ -58,6 +66,8 @@ html[data-design=modern] {
         & .notif-icon-warning {background:rgba(245,158,11,.18);color:#FBBF24}
         & .notif-icon-success {background:rgba(34,197,94,.16);color:#4ADE80}
         & .notif-icon-danger {background:rgba(248,113,113,.16);color:#F87171}
+        & .stay-status-pill.is-ready {color:#4ADE80}
+        & .stay-status-pill.is-warning {color:#FBBF24}
     }
     &.sbc-sidebar-docked body :is(.admin-main,.main-content) {
         width:100%!important; max-width:none!important; margin-left:0!important; min-width:0;
@@ -331,8 +341,9 @@ html[data-design=modern] {
         & header.page-header[data-role]:has(.page-header-actions > :not(.sf-global-only) :is(a,button,input,select,form), .page-header-actions > :is(a,button,input,select,form):not(.sf-global-only)) ~ .admin-body {
             padding-top:4px!important;
         }
-        &:has(.logs-shell-card, .res-shell-card) > header.page-header[data-role] {display:none!important}
-        &:has(.logs-shell-card, .res-shell-card) .admin-body {padding-top:20px!important}
+        &:has(.logs-shell-card, .res-shell-card, .stay-shell-card) > header.page-header[data-role] {display:none!important}
+        &:has(.logs-shell-card, .res-shell-card, .stay-shell-card) .admin-body {padding-top:20px!important}
+        &:has(.stay-shell-card) > .checkout-grid {padding-top:20px!important}
     }
     & body .sf-dashboard {
         & :is(.stat-card,.metric-card,.chart-card,.daily-summary-card,.admin-card,.card,.cal-kpi-card) {
@@ -575,6 +586,66 @@ html[data-design=modern] {
         & .res-col-action .btn-table-action {min-height:34px;padding:0 14px!important}
         & :is(.admin-card,.card,.reports-filter-bar,.settings-card) {max-width:100%}
 
+        /* Unified Stay Operations Card Header (Arrivals / Departures) */
+        & .stay-shell-card {padding:0!important;overflow:hidden!important}
+        & .stay-card-top {
+            flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+            flex-wrap:wrap;gap:12px 16px;padding:16px 22px;
+            border-bottom:1px solid var(--sf-line);background:var(--sf-paper);
+        }
+        & .stay-top-left {display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;min-width:0}
+        & .stay-top-right {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-left:auto}
+        & .stay-card-top .stay-operations-tabs {
+            display:inline-flex;align-items:center;gap:4px;width:auto;margin:0;padding:4px;
+            background:var(--sf-bg);border:1px solid var(--sf-line);border-radius:14px;box-shadow:none;
+        }
+        & .stay-card-top .stay-operations-tab {
+            min-height:36px;padding:6px 14px;border-radius:10px;gap:7px;border:0;
+            background:transparent;color:var(--sf-muted);box-shadow:none;
+            & svg {width:15px;height:15px;padding:0;background:none!important;color:inherit;box-sizing:content-box}
+            & small {display:none}
+            & strong {font-size:13.5px;font-weight:600;color:inherit;line-height:1.2}
+            &:hover:not(.active) {
+                background:color-mix(in srgb,var(--sf-ink) 6%,transparent);color:var(--sf-ink);
+            }
+            &.active {
+                background:var(--sf-ink);color:var(--sf-paper);
+                box-shadow:0 3px 10px color-mix(in srgb,var(--sf-ink) 16%,transparent);
+            }
+        }
+        & .stay-meta-pills {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+        & .stay-status-pill {
+            display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;
+            border-radius:999px;background:var(--sf-bg);border:1px solid var(--sf-line);
+            color:var(--sf-muted);font:600 12px/1 var(--sf-font);white-space:nowrap;
+        }
+        & .stay-status-pill.is-ready {
+            color:#15803D;background:color-mix(in srgb,#16A34A 10%,var(--sf-paper));
+            border-color:color-mix(in srgb,#16A34A 28%,var(--sf-line));
+        }
+        & .stay-status-pill.is-warning {
+            color:#B45309;background:color-mix(in srgb,#F59E0B 12%,var(--sf-paper));
+            border-color:color-mix(in srgb,#F59E0B 34%,var(--sf-line));
+        }
+        & .stay-status-dot {width:7px;height:7px;border-radius:50%;background:#16A34A;flex:none}
+        & .stay-search-box {position:relative;width:240px;max-width:100%}
+        & .stay-search-icon {
+            position:absolute;left:13px;top:50%;transform:translateY(-50%);
+            color:var(--sf-muted);pointer-events:none;
+        }
+        & .stay-search-input {
+            width:100%;height:38px;padding:0 14px 0 36px;border-radius:999px;
+            background:var(--sf-bg);border:1px solid var(--sf-line);color:var(--sf-ink);
+            font:400 13px var(--sf-font);outline:none;transition:border-color .15s ease;
+        }
+        & .stay-search-input:focus {border-color:var(--sf-ink)}
+        & .stay-search-input::placeholder {color:var(--sf-muted)}
+        & .stay-walkin-btn {
+            min-height:38px!important;height:38px!important;padding:0 16px!important;
+            font-size:13px!important;font-weight:600!important;gap:7px!important;
+            display:inline-flex!important;align-items:center!important;white-space:nowrap;
+        }
+
         /* Unified Reservations Card Header */
         & .res-shell-card {padding:0!important}
         & .res-card-top {
@@ -757,7 +828,7 @@ html[data-design=modern] {
                 }
                 & :is(.admin-card,.card):has(> .table-responsive) {
                     display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden!important;
-                    & > :is(.admin-card-header,.card-header,.guest-directory-head,.logs-card-top,.res-card-top,.payments-sticky-head,.alert,.pagination) {flex:0 0 auto}
+                    & > :is(.admin-card-header,.card-header,.guest-directory-head,.logs-card-top,.res-card-top,.stay-card-top,.payments-sticky-head,.alert,.pagination) {flex:0 0 auto}
                     & > .table-responsive {
                         flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;
                         scrollbar-width:thin;scrollbar-color:var(--sf-line) transparent;
@@ -775,7 +846,7 @@ html[data-design=modern] {
             }
             & > .checkout-grid .card:has(> .table-responsive) {
                 display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden!important;
-                & > .card-header {flex:0 0 auto}
+                & > :is(.card-header,.stay-card-top) {flex:0 0 auto}
                 & > .table-responsive {
                     flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;
                     scrollbar-width:thin;scrollbar-color:var(--sf-line) transparent;
@@ -805,6 +876,9 @@ html[data-design=modern] {
             & .res-status-select {flex:1;min-width:0}
             & .guest-communications-tabs {width:100%!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
             & .guest-communications-tab {min-width:0;padding:8px 6px!important;font-size:12.5px!important}
+            & .stay-card-top {padding:14px 16px}
+            & .stay-top-right {width:100%;margin-left:0}
+            & .stay-search-box {flex:1 1 180px;width:auto}
             & .stay-operations-tabs {display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
             & .stay-operations-tab {min-height:42px;padding:7px 10px 7px 8px;gap:8px}
             & .stay-operations-tab svg {width:15px;height:15px;padding:6px}

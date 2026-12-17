@@ -112,16 +112,30 @@
         </div>
     <?php endif; ?>
 
-    <div class="card" style="background:#fff; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.05); margin-top:20px;">
-        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-bottom:1px solid #F3F4F6; padding-bottom:16px;">
-            <div>
-                <h2 style="font-size:20px; font-weight:800; color:#1F2937; margin:0;">Pending Arrivals</h2>
-                <p style="color:#6B7280; font-size:13px; margin:4px 0 0;"><?php echo count($available_rooms); ?> room(s) currently ready for walk-in guests</p>
+    <div class="card stay-shell-card">
+        <div class="stay-card-top">
+            <div class="stay-top-left">
+                <?php $stay_operations_active = 'checkin'; include __DIR__ . '/../../partials/_stay_operations_tabs.php'; ?>
+                <div class="stay-meta-pills">
+                    <span class="stay-status-pill is-ready">
+                        <span class="stay-status-dot" aria-hidden="true"></span>
+                        <?php echo count($available_rooms); ?> room<?php echo count($available_rooms) === 1 ? '' : 's'; ?> ready
+                    </span>
+                    <span class="stay-status-pill">
+                        <?php echo count($pending_bookings ?? []); ?> pending
+                    </span>
+                </div>
             </div>
-            <button type="button" class="btn-walkin-primary" data-action="open-walkin">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-                <span>Express Walk-in Check-in</span>
-            </button>
+            <div class="stay-top-right">
+                <div class="stay-search-box">
+                    <svg class="stay-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" placeholder="Search by name or ref..." class="stay-search-input" id="reservationSearch" aria-label="Search arrivals by guest name or booking reference">
+                </div>
+                <button type="button" class="btn-walkin-primary stay-walkin-btn" data-action="open-walkin">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                    <span>Express Walk-in</span>
+                </button>
+            </div>
         </div>
 
         <div class="table-responsive">

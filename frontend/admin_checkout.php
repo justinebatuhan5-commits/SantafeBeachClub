@@ -25,17 +25,10 @@ $checkoutData = sfbc_handle_checkout_page($conn, 'admin_checkout', true, false);
         <?php
         $page_title = 'Check-in / Check-out';
         $page_subtitle = 'Manage guest arrivals and departures';
-        $header_extra_html = '
-            <div class="search-wrapper">
-                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="text" placeholder="Search guests..." class="search-input" id="checkoutSearch">
-            </div>
-        ';
         include __DIR__ . '/partials/_page_header.php';
         ?>
 
         <div class="admin-body">
-            <?php $stay_operations_active = 'checkout'; include __DIR__ . '/partials/_stay_operations_tabs.php'; ?>
             <?php include __DIR__ . '/views/checkout/_checkout_content.php'; ?>
         </div>
     </main>

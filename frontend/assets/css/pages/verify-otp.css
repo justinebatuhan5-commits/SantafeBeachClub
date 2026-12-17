@@ -234,6 +234,9 @@ body.portal-admin .email-highlight {
 }
 
 /* ── Verification Code Expiry Timer Banner ──────────────── */
+.otp-expiry-banner[hidden] {
+    display: none !important;
+}
 .otp-expiry-banner {
     display: flex;
     flex-direction: column;

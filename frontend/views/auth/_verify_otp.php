@@ -55,8 +55,8 @@ $returnPortalName       = $isAdminPortal ? 'Executive Login' : 'Front Desk Login
             data-total="<?php echo $otpExpiryTotalSeconds; ?>"
             data-resend-remaining="<?php echo $resendRemainingSeconds; ?>"
             data-resend-total="<?php echo $resendCooldownSeconds; ?>"
-            role="status"
-            aria-live="polite"
+            hidden
+            aria-hidden="true"
         >
             <div class="otp-expiry-row">
                 <span class="otp-expiry-meta">

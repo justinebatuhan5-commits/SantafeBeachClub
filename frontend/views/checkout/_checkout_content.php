@@ -20,9 +20,27 @@ $showSuccess          = $checkoutData['showSuccess'];
         </div>
     <?php endif; ?>
 
-    <div class="card">
-        <div class="card-header">
-            <h2>Current Guests (Pending Departure)</h2>
+    <div class="card stay-shell-card">
+        <div class="stay-card-top">
+            <div class="stay-top-left">
+                <?php $stay_operations_active = 'checkout'; include __DIR__ . '/../../partials/_stay_operations_tabs.php'; ?>
+                <div class="stay-meta-pills">
+                    <span class="stay-status-pill">
+                        <?php echo count($bookings ?? []); ?> in-house
+                    </span>
+                    <?php if ($showOverdue && $overdueCount > 0): ?>
+                    <span class="stay-status-pill is-warning">
+                        <?php echo $overdueCount; ?> due now
+                    </span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="stay-top-right">
+                <div class="stay-search-box">
+                    <svg class="stay-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" placeholder="Search guests..." class="stay-search-input" id="checkoutSearch" aria-label="Search in-house guests">
+                </div>
+            </div>
         </div>
 
         <div class="table-responsive">
