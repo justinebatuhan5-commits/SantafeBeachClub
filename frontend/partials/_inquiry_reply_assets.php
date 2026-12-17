@@ -418,7 +418,7 @@ if (!function_exists('sf_reply_ui_render_panel')) {
             </div>
 
             <div class="sf-reply-composer">
-                <div class="sf-suggest-bar" data-suggest-bar>
+                <div class="sf-suggest-bar" data-suggest-bar hidden>
                     <span class="sf-suggest-label">Suggested Reply:</span>
                     <div class="sf-suggest-chips" data-suggest-chips>
                         <?php foreach ($suggestions as $sug): ?>
@@ -432,38 +432,40 @@ if (!function_exists('sf_reply_ui_render_panel')) {
                     </div>
                 </div>
 
-                <textarea class="sf-reply-textarea"
-                          data-reply-input
-                          rows="2"
-                          maxlength="2000"
-                          placeholder="<?php echo $hasChat
-                              ? 'Reply to guest (Enter to send, Shift+Enter for new line)...'
-                              : 'Write your reply to send directly via SMTP email...'; ?>"></textarea>
+                <div class="sf-reply-dock">
+                    <textarea class="sf-reply-textarea"
+                              data-reply-input
+                              rows="1"
+                              maxlength="2000"
+                              placeholder="<?php echo $hasChat
+                                  ? 'Reply to guest (Enter to send, Shift+Enter for new line)...'
+                                  : 'Write your reply to send directly via SMTP email...'; ?>"></textarea>
 
-                <div class="sf-reply-controls">
-                    <div class="sf-reply-checks">
-                        <?php if ($hasChat): ?>
-                            <label class="sf-reply-check">
-                                <input type="checkbox" data-send-live checked>
-                                <span>Live Chat</span>
-                            </label>
-                        <?php endif; ?>
+                    <div class="sf-reply-controls">
+                        <div class="sf-reply-checks">
+                            <?php if ($hasChat): ?>
+                                <label class="sf-reply-check">
+                                    <input type="checkbox" data-send-live checked>
+                                    <span>Live Chat</span>
+                                </label>
+                            <?php endif; ?>
 
-                        <?php if ($hasRealEmail): ?>
-                            <label class="sf-reply-check">
-                                <input type="checkbox" data-send-email checked>
-                                <span>Email Copy</span>
-                            </label>
-                        <?php elseif ($hasChat): ?>
-                            <span class="sf-reply-muted-note">No email on file (Live Chat only)</span>
-                        <?php else: ?>
-                            <span class="sf-reply-muted-note">No deliverable email address on file</span>
-                        <?php endif; ?>
-                    </div>
+                            <?php if ($hasRealEmail): ?>
+                                <label class="sf-reply-check">
+                                    <input type="checkbox" data-send-email checked>
+                                    <span>Email Copy</span>
+                                </label>
+                            <?php elseif ($hasChat): ?>
+                                <span class="sf-reply-muted-note">No email on file (Live Chat only)</span>
+                            <?php else: ?>
+                                <span class="sf-reply-muted-note">No deliverable email address on file</span>
+                            <?php endif; ?>
+                        </div>
 
-                    <div class="sf-reply-buttons">
-                        <button type="button" class="sf-btn-send" data-send-reply data-resolve="0">Send Reply</button>
-                        <button type="button" class="sf-btn-send-resolve" data-send-reply data-resolve="1">Send &amp; Resolve</button>
+                        <div class="sf-reply-buttons">
+                            <button type="button" class="sf-btn-send" data-send-reply data-resolve="0">Send Reply</button>
+                            <button type="button" class="sf-btn-send-resolve" data-send-reply data-resolve="1">Send &amp; Resolve</button>
+                        </div>
                     </div>
                 </div>
                 <div class="sf-reply-feedback" data-reply-feedback hidden></div>

@@ -634,6 +634,9 @@
     padding: 12px 18px 14px;
     flex-shrink: 0;
 }
+.sf-suggest-bar[hidden] {
+    display: none !important;
+}
 .sf-suggest-bar {
     display: flex;
     align-items: center;
