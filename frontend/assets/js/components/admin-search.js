@@ -18,8 +18,14 @@
 
     function resultLink(item) {
         const link = document.createElement('a');
-        if (item.type === 'booking') {
-            link.href = 'admin_reservations?search=' + encodeURIComponent('#' + item.id);
+        const safeUrl = typeof item.url === 'string' && /^[a-zA-Z0-9_\-.]+([?#][^\s]*)?$/.test(item.url)
+            ? item.url
+            : null;
+        if (safeUrl) {
+            link.href = safeUrl;
+        } else if (item.type === 'booking') {
+            const resPage = (window.SFBC_HEADER_CONFIG && window.SFBC_HEADER_CONFIG.adminReservations) || 'reservations';
+            link.href = resPage + '?search=' + encodeURIComponent('#' + item.id);
         } else {
             link.href = 'accommodations#room-' + encodeURIComponent(String(item.id));
         }

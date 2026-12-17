@@ -71,11 +71,12 @@ $_ph_portal_badge      = $_phState['portal_badge'];
             <span class="resort-clock-badge">PST</span>
         </div>
 
-        <?php if ($_ph_is_admin): ?>
-        <?php $_ph_show_classic_search = (($active_page ?? '') === 'dashboard') && !str_contains((string)($header_extra_html ?? ''), 'id="dashboardSearch"'); ?>
+        <?php $_ph_has_desk_search = str_contains((string)($header_extra_html ?? ''), 'id="dashboardSearch"'); ?>
+        <?php if (!$_ph_has_desk_search): ?>
+        <?php $_ph_show_classic_search = $_ph_is_admin && (($active_page ?? '') === 'dashboard'); ?>
         <div class="admin-search-wrapper<?= $_ph_show_classic_search ? '' : ' sf-global-only' ?>">
             <svg class="admin-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" id="adminGlobalSearch" class="admin-search-input" placeholder="Guest, booking ID, room..." aria-label="Search guests, booking IDs or rooms" autocomplete="off">
+            <input type="text" id="adminGlobalSearch" class="admin-search-input" placeholder="Search by name, room, ref..." aria-label="Search guests, booking IDs or rooms" autocomplete="off">
             <div id="adminSearchResults" class="admin-search-dropdown" aria-live="polite"></div>
         </div>
         <?php endif; ?>
@@ -211,7 +212,7 @@ $_ph_portal_badge      = $_phState['portal_badge'];
 </header>
 <link rel="stylesheet" href="assets/css/components/modern-staff.css?v=<?= filemtime(__DIR__.'/../assets/css/components/modern-staff.css') ?>">
 <link rel="stylesheet" href="<?php echo $base_url ?? ''; ?>assets/css/components/staff-voice-control.css?v=<?= (int) @filemtime(__DIR__.'/../assets/css/components/staff-voice-control.css') ?>">
-<?php if ($_ph_is_admin): ?>
+<?php if (empty($_ph_has_desk_search)): ?>
 <script defer src="assets/js/components/admin-search.js?v=<?= filemtime(__DIR__.'/../assets/js/components/admin-search.js') ?>"></script>
 <?php endif; ?>
 <script defer src="assets/js/components/workspace-design.js?v=<?= filemtime(__DIR__.'/../assets/js/components/workspace-design.js') ?>"></script>

@@ -4,8 +4,10 @@ require_once __DIR__ . '/../helpers/api_auth_helper.php';
 require_once __DIR__ . '/../helpers/rate_limiter.php';
 require_once __DIR__ . '/../helpers/validator_helper.php';
 
-require_api_auth($conn, 'admin');
+require_api_auth($conn, 'receptionist');
 RateLimiter::enforce($conn, 'admin_search', 120, 60);
+$isAdmin = (($_SESSION['admin_role'] ?? '') === 'admin');
+$reservationsPage = $isAdmin ? 'admin_reservations' : 'reservations';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -46,7 +48,7 @@ if ($booking_stmt->execute()) {
             'name'   => $r['guest_name'],
             'sub'    => $r['accommodation_name'] . ' · Check-in: ' . $checkInLabel,
             'status' => $r['status'],
-            'url'    => 'admin_reservations?search=' . rawurlencode('#' . $r['id']),
+            'url'    => $reservationsPage . '?search=' . rawurlencode('#' . $r['id']),
         ];
     }
 }
@@ -70,7 +72,9 @@ if ($room_stmt->execute()) {
             'name'   => $r['name'],
             'sub'    => ucwords(str_replace('_', ' ', $r['type'])),
             'status' => $r['status'],
-            'url'    => 'accommodations#room-' . rawurlencode((string)$r['room_number']),
+            'url'    => $isAdmin
+                ? ('accommodations#room-' . rawurlencode((string)$r['room_number']))
+                : ('reservations?search=' . rawurlencode((string)$r['name'])),
         ];
     }
 }
