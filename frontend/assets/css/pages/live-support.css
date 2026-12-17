@@ -190,13 +190,24 @@ html[data-design=modern] body .sf-management.sf-live-support {
     }
     & .sf-reply-check input {accent-color:var(--sf-ink);width:13px;height:13px;margin:0}
     & .sf-reply-feedback {
-        max-width:720px;
+        position:fixed;
+        top:82px;
+        left:50%;
+        transform:translateX(-50%);
+        z-index:99999;
+        max-width:min(420px,calc(100vw - 24px));
         width:fit-content;
-        margin:6px auto 0;
-        padding:4px 12px;
+        margin:0;
+        padding:7px 16px;
         border-radius:999px;
-        font-size:11.5px;
+        font-size:12.5px;
+        font-weight:600;
+        box-shadow:0 10px 28px rgba(15,23,42,.14);
+        border:1px solid color-mix(in srgb,currentColor 20%,transparent);
+        pointer-events:none;
+        white-space:nowrap;
     }
+    & .sf-reply-feedback[hidden] {display:none!important}
     @media(max-width:960px) {
         & .sf-desk-shell {grid-template-columns:minmax(0,1fr);min-height:440px}
         & .sf-desk-shell.is-mobile-detail {height:max(660px,calc(100dvh - 100px))}
