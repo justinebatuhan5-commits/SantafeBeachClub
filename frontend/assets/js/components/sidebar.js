@@ -193,6 +193,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var audioCtx = null;
     var toastTimer = null;
     var soundMuted = false;
+    var popupsDisabled = false;
     var desktopNotificationsEnabled = false;
     var seenNotificationIds = {};
 
@@ -208,6 +209,47 @@ document.addEventListener('DOMContentLoaded', function() {
         soundMuted = false;
     }
 
+    try {
+        popupsDisabled = localStorage.getItem('sbc_notif_popups_off') === '1';
+    } catch (e) {
+        popupsDisabled = false;
+    }
+
+    function syncPopupsToggleUi() {
+        var btn = document.getElementById('headerNotifPopupsToggle');
+        if (!btn) return;
+        btn.classList.toggle('is-off', popupsDisabled);
+        btn.setAttribute('aria-pressed', String(popupsDisabled));
+        btn.textContent = popupsDisabled ? 'Popups: Off' : 'Popups: On';
+        btn.title = popupsDisabled ? 'Live popup alerts are OFF — click to turn back on' : 'Live popup alerts are ON — click to turn off';
+    }
+
+    function setPopupsDisabled(disabled) {
+        popupsDisabled = Boolean(disabled);
+        try {
+            localStorage.setItem('sbc_notif_popups_off', popupsDisabled ? '1' : '0');
+        } catch (e) {}
+        if (popupsDisabled) {
+            if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+            var existingToast = document.getElementById('sbc-notif-toast');
+            if (existingToast) existingToast.classList.remove('show');
+        }
+        syncPopupsToggleUi();
+        document.dispatchEvent(new CustomEvent('sbc:notif-popups-change', { detail: { disabled: popupsDisabled } }));
+    }
+
+    window.sfbcSetNotifPopupsDisabled = setPopupsDisabled;
+    window.sfbcToggleNotifPopups = function(e) {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        setPopupsDisabled(!popupsDisabled);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncPopupsToggleUi);
+    } else {
+        syncPopupsToggleUi();
+    }
+
     // Read user preference for desktop notifications (set in Settings -> Notifications)
     var desktopNotifPref = false;
     try {
@@ -221,53 +263,78 @@ document.addEventListener('DOMContentLoaded', function() {
         var style = document.createElement('style');
         style.id = 'sbc-notif-toast-styles';
         style.textContent = [
+            '#sbc-notif-toast, #sbc-notif-toast * { box-sizing: border-box; }',
             '#sbc-notif-toast {',
             'position: fixed;',
+            'top: 80px;',
             'right: 22px;',
-            'bottom: 22px;',
             'z-index: 999997;',
-            'max-width: min(340px, calc(100vw - 24px));',
+            'width: min(372px, calc(100vw - 24px));',
             'display: flex;',
+            'flex-direction: column;',
             'gap: 10px;',
-            'align-items: flex-start;',
-            'padding: 12px 14px;',
-            'border-radius: 14px;',
-            'background: rgba(12, 18, 29, 0.96);',
-            'color: #F8FAFC;',
-            'border: 1px solid rgba(148, 163, 184, 0.28);',
-            'box-shadow: 0 14px 34px rgba(2, 6, 23, 0.36);',
-            'backdrop-filter: blur(6px);',
+            'padding: 14px 15px 12px;',
+            'border-radius: 18px;',
+            'background: var(--sf-paper, var(--bg-surface-elev, #fffefa));',
+            'color: var(--sf-ink, var(--text-main, #191918));',
+            'border: 1px solid var(--sf-line, var(--border, #e3e1dd));',
+            'box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);',
             'opacity: 0;',
-            'transform: translateY(10px);',
+            'transform: translateY(-10px) scale(0.98);',
             'pointer-events: none;',
-            'transition: opacity 0.22s ease, transform 0.22s ease;',
-            'font-family: "Outfit", "Segoe UI", sans-serif;',
+            'transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);',
+            'font-family: var(--sf-font, "Outfit", "Segoe UI", sans-serif);',
             'cursor: pointer;',
+            '}',
+            'html[data-theme="dark"] #sbc-notif-toast {',
+            'background: var(--sf-paper, #232322);',
+            'color: var(--sf-ink, #faf9f6);',
+            'border-color: var(--sf-line, #41413e);',
+            'box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);',
             '}',
             '#sbc-notif-toast.show {',
             'opacity: 1;',
-            'transform: translateY(0);',
+            'transform: translateY(0) scale(1);',
             'pointer-events: auto;',
             '}',
-            '.sbc-notif-toast-icon { font-size: 18px; line-height: 1.2; }',
-            '.sbc-notif-toast-title { font-weight: 700; font-size: 13px; margin-bottom: 2px; }',
-            '.sbc-notif-toast-msg { font-size: 12px; color: rgba(226, 232, 240, 0.95); line-height: 1.35; }',
-            '.sbc-notif-toast-link { margin-top: 7px; color: #93C5FD; font-size: 11px; font-weight: 700; }',
-            '.sbc-notif-toast-actions { margin-left: auto; display:flex; align-items:center; }',
-            '.sbc-notif-toast-mute {',
-            'border: 1px solid rgba(148, 163, 184, 0.35);',
-            'background: transparent;',
-            'color: #E2E8F0;',
-            'border-radius: 8px;',
-            'font-size: 11px;',
-            'font-weight: 600;',
-            'padding: 4px 8px;',
-            'cursor: pointer;',
+            '.sbc-notif-toast-top { display: flex; align-items: flex-start; gap: 11px; }',
+            '.sbc-notif-toast-icon {',
+            'width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px;',
+            'background: rgba(2, 132, 199, 0.12); color: #0284C7;',
+            'display: flex; align-items: center; justify-content: center;',
             '}',
-            '.sbc-notif-toast-mute:hover { background: rgba(148, 163, 184, 0.16); }',
-            '.sbc-notif-toast-close { border: none; background: transparent; color: #94A3B8; font-size: 16px; line-height: 1; padding: 3px 6px; cursor: pointer; border-radius: 6px; margin-left: 6px; }',
-            '.sbc-notif-toast-close:hover { color: #FFFFFF; background: rgba(148, 163, 184, 0.2); }',
-            '@media (max-width: 768px) { #sbc-notif-toast { left: 12px; right: 12px; bottom: 14px; max-width: none; } }'
+            'html[data-theme="dark"] .sbc-notif-toast-icon { background: rgba(56, 189, 248, 0.16); color: #38BDF8; }',
+            '.sbc-notif-toast-body { flex: 1 1 auto; min-width: 0; }',
+            '.sbc-notif-toast-title { font-weight: 700; font-size: 13.5px; letter-spacing: -0.01em; margin-bottom: 3px; color: inherit; line-height: 1.25; }',
+            '.sbc-notif-toast-msg { font-size: 12.5px; color: var(--sf-muted, var(--text-muted, #62615f)); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }',
+            '.sbc-notif-toast-close {',
+            'flex: 0 0 26px; width: 26px; height: 26px; border: none; border-radius: 50%;',
+            'background: var(--sf-bg, #f5f4f2); color: var(--sf-muted, #62615f);',
+            'font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;',
+            'cursor: pointer; padding: 0; transition: background 0.15s ease, color 0.15s ease;',
+            '}',
+            '.sbc-notif-toast-close:hover { background: var(--sf-ink, #191918); color: var(--sf-paper, #fffefa); }',
+            '.sbc-notif-toast-footer {',
+            'display: flex; align-items: center; justify-content: space-between; gap: 8px;',
+            'padding-top: 9px; border-top: 1px solid var(--sf-line, var(--border, #e3e1dd));',
+            '}',
+            '.sbc-notif-toast-link {',
+            'display: inline-flex; align-items: center; gap: 4px;',
+            'padding: 5px 12px; border-radius: 999px;',
+            'background: var(--sf-ink, #191918); color: var(--sf-paper, #fffefa);',
+            'font-size: 11.5px; font-weight: 600; white-space: nowrap;',
+            '}',
+            '.sbc-notif-toast-controls { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }',
+            '.sbc-notif-toast-pill {',
+            'border: 1px solid var(--sf-line, var(--border, #e3e1dd));',
+            'background: var(--sf-bg, #f5f4f2);',
+            'color: var(--sf-muted, var(--text-muted, #62615f));',
+            'border-radius: 999px; font-family: inherit; font-size: 11px; font-weight: 600;',
+            'padding: 4px 9px; cursor: pointer; white-space: nowrap;',
+            'transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;',
+            '}',
+            '.sbc-notif-toast-pill:hover { background: var(--sf-ink, #191918); color: var(--sf-paper, #fffefa); border-color: var(--sf-ink, #191918); }',
+            '@media (max-width: 768px) { #sbc-notif-toast { top: 72px; left: 12px; right: 12px; width: auto; } }'
         ].join('');
         document.head.appendChild(style);
     }
@@ -280,29 +347,43 @@ document.addEventListener('DOMContentLoaded', function() {
         toast = document.createElement('div');
         toast.id = 'sbc-notif-toast';
         toast.innerHTML = '' +
-            '<div class="sbc-notif-toast-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>' +
-            '<div>' +
-                '<div class="sbc-notif-toast-title">New notification</div>' +
-                '<div class="sbc-notif-toast-msg">You have 1 new alert.</div>' +
-                '<div class="sbc-notif-toast-link">Open notification</div>' +
+            '<div class="sbc-notif-toast-top">' +
+                '<div class="sbc-notif-toast-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>' +
+                '<div class="sbc-notif-toast-body">' +
+                    '<div class="sbc-notif-toast-title">New notification</div>' +
+                    '<div class="sbc-notif-toast-msg">You have 1 new alert.</div>' +
+                '</div>' +
+                '<button type="button" class="sbc-notif-toast-close" id="sbc-notif-toast-close" title="Dismiss" aria-label="Dismiss notification">&times;</button>' +
             '</div>' +
-            '<div class="sbc-notif-toast-actions">' +
-                '<button type="button" class="sbc-notif-toast-mute" id="sbc-notif-toast-mute">' +
-                (soundMuted ? 'Unmute' : 'Mute') +
-                '</button>' +
-                '<button type="button" class="sbc-notif-toast-close" id="sbc-notif-toast-close" title="Dismiss">&times;</button>' +
+            '<div class="sbc-notif-toast-footer">' +
+                '<span class="sbc-notif-toast-link">Open &rarr;</span>' +
+                '<div class="sbc-notif-toast-controls">' +
+                    '<button type="button" class="sbc-notif-toast-pill sbc-notif-toast-mute" id="sbc-notif-toast-mute">' +
+                    (soundMuted ? 'Sound: Off' : 'Mute') +
+                    '</button>' +
+                    '<button type="button" class="sbc-notif-toast-pill sbc-notif-toast-off" id="sbc-notif-toast-off" title="Turn off popup alerts (re-enable anytime in the bell menu)">Turn off</button>' +
+                '</div>' +
             '</div>';
 
         document.body.appendChild(toast);
 
         var muteBtn = document.getElementById('sbc-notif-toast-mute');
         if (muteBtn) {
-            muteBtn.addEventListener('click', function() {
+            muteBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
                 soundMuted = !soundMuted;
-                muteBtn.textContent = soundMuted ? 'Unmute' : 'Mute';
+                muteBtn.textContent = soundMuted ? 'Sound: Off' : 'Mute';
                 try {
                     localStorage.setItem('sbc_notif_sound_muted', soundMuted ? '1' : '0');
-                } catch (e) {}
+                } catch (err) {}
+            });
+        }
+
+        var offBtn = document.getElementById('sbc-notif-toast-off');
+        if (offBtn) {
+            offBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                setPopupsDisabled(true);
             });
         }
 
@@ -319,6 +400,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function showNotificationToast(increaseBy, totalUnread, notification) {
+        if (popupsDisabled) return;
         var toast = ensureToastElement();
         if (!toast) return;
 
@@ -339,7 +421,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         toast.onclick = function(e) {
-            if (e.target.closest('.sbc-notif-toast-mute') || e.target.closest('.sbc-notif-toast-close')) return;
+            if (e.target.closest('.sbc-notif-toast-mute') || e.target.closest('.sbc-notif-toast-off') || e.target.closest('.sbc-notif-toast-close')) return;
             openNotificationDestination(notification);
         };
 
@@ -351,11 +433,11 @@ document.addEventListener('DOMContentLoaded', function() {
         toast.classList.add('show');
         toastTimer = setTimeout(function() {
             toast.classList.remove('show');
-        }, 4200);
+        }, 5000);
     }
 
     function playNotificationSound() {
-        if (soundMuted) return;
+        if (soundMuted || popupsDisabled) return;
         try {
             var AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
@@ -451,7 +533,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateNotificationBadge(count) {
-        var links = document.querySelectorAll('a[href="admin_notifications"], a[href="notifications"]');
+        var links = document.querySelectorAll('.sidebar-scroll-body a[href="admin_notifications"], .sidebar-scroll-body a[href="notifications"], #appSidebar a[href="admin_notifications"], #appSidebar a[href="notifications"]');
         if (links.length) {
             links.forEach(function(link) {
                 var existing = link.querySelector('.sidebar-badge[data-badge-type="notifications"]');

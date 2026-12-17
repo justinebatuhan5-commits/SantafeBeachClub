@@ -60,17 +60,17 @@ $active_tab = $pageData['activeTab'];
 
     <div class="settings-card">
         <h3>In-Page Toast Banners</h3>
-        <p class="card-desc">The dark slide-up banner at the bottom-right of the screen. This is always shown and cannot be disabled — it is the primary notification indicator when sound is muted.</p>
+        <p class="card-desc">Floating notification cards shown at the top-right when a new alert arrives. Turn this off if you prefer checking alerts quietly from the bell icon only.</p>
 
         <div class="notif-pref-row">
             <div class="notif-pref-info">
                 <strong>Toast Banners</strong>
-                <span>Always enabled — provides a visual alert when a new notification arrives.</span>
-                <div class="notif-pref-status on">Always on</div>
+                <span>Displays a floating popup card when new notifications arrive. Applies to this browser only.</span>
+                <div class="notif-pref-status" id="toast-status">Loading…</div>
             </div>
-            <label class="toggle-switch" aria-label="Toast banners always on">
-                <input type="checkbox" checked disabled>
-                <span class="toggle-track" style="opacity:.5;cursor:not-allowed;"></span>
+            <label class="toggle-switch" aria-label="Toggle in-page toast banners">
+                <input type="checkbox" id="toggle-toast">
+                <span class="toggle-track"></span>
             </label>
         </div>
     </div>

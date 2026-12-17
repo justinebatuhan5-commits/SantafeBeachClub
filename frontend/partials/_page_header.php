@@ -99,7 +99,10 @@ $_ph_portal_badge      = $_phState['portal_badge'];
                         <span>Notifications</span>
                         <span class="notif-badge-pill" id="headerNotifCount"><?php echo $_ph_unread; ?> unread</span>
                     </div>
-                    <button type="button" class="notif-mark-all-btn" onclick="markAllNotifsRead(event)">Mark all read</button>
+                    <div class="notif-header-actions">
+                        <button type="button" class="notif-popups-toggle-btn" id="headerNotifPopupsToggle" onclick="if(window.sfbcToggleNotifPopups) window.sfbcToggleNotifPopups(event);" title="Toggle live popup alerts on or off" aria-pressed="false">Popups: On</button>
+                        <button type="button" class="notif-mark-all-btn" onclick="markAllNotifsRead(event)">Mark all read</button>
+                    </div>
                 </div>
 
                 <div class="notif-dropdown-list" id="headerNotifList">

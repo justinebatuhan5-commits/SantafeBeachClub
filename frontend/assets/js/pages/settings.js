@@ -60,6 +60,16 @@
             desktopStatus.className = 'notif-pref-status ' + (enabled ? 'on' : 'off');
         }
 
+        var toastToggle = document.getElementById('toggle-toast');
+        var toastStatus = document.getElementById('toast-status');
+
+        function setToastUI(disabled) {
+            if (!toastToggle || !toastStatus) return;
+            toastToggle.checked = !disabled;
+            toastStatus.textContent = disabled ? 'Off' : 'On';
+            toastStatus.className = 'notif-pref-status ' + (disabled ? 'off' : 'on');
+        }
+
         function playTestSound() {
             try {
                 var AC = window.AudioContext || window.webkitAudioContext;
@@ -105,9 +115,28 @@
 
         var isMuted = localStorage.getItem('sbc_notif_sound_muted') === '1';
         var isDesktop = localStorage.getItem('sbc_notif_desktop_enabled') === '1';
+        var isToastOff = localStorage.getItem('sbc_notif_popups_off') === '1';
         setSoundUI(isMuted);
         setDesktopUI(isDesktop);
+        setToastUI(isToastOff);
         checkPermission();
+
+        if (toastToggle) {
+            toastToggle.addEventListener('change', function () {
+                var disabled = !toastToggle.checked;
+                if (typeof window.sfbcSetNotifPopupsDisabled === 'function') {
+                    window.sfbcSetNotifPopupsDisabled(disabled);
+                } else {
+                    try { localStorage.setItem('sbc_notif_popups_off', disabled ? '1' : '0'); } catch (e) {}
+                }
+                setToastUI(disabled);
+            });
+            document.addEventListener('sbc:notif-popups-change', function (e) {
+                if (e && e.detail && typeof e.detail.disabled === 'boolean') {
+                    setToastUI(e.detail.disabled);
+                }
+            });
+        }
 
         soundToggle.addEventListener('change', function () {
             var muted = !soundToggle.checked;

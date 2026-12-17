@@ -65,8 +65,8 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
         $uname       = trim((string)($_POST['username'] ?? ''));
         $email       = trim((string)($_POST['email'] ?? ''));
         $pw          = (string)($_POST['password'] ?? '');
-        $role        = in_array($_POST['role'] ?? '', ['admin', 'receptionist'], true) ? $_POST['role'] : 'receptionist';
-        $targetTable = ($role === 'admin') ? 'administrators' : 'receptionists';
+        $role        = 'receptionist';
+        $targetTable = 'receptionists';
         $photoPath   = null;
 
         if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] === UPLOAD_ERR_OK) {
@@ -225,53 +225,7 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
     }
 
     if ($action === 'change_role') {
-        $targetId    = (int)($_POST['staff_id'] ?? 0);
-        $currentType = in_array($_POST['staff_type'] ?? '', ['admin', 'receptionist'], true) ? $_POST['staff_type'] : 'receptionist';
-        $newRole     = in_array($_POST['new_role'] ?? '', ['admin', 'receptionist'], true) ? $_POST['new_role'] : 'receptionist';
-        $newType     = ($newRole === 'admin') ? 'admin' : 'receptionist';
-
-        if ($currentType === $newType) {
-            header('Location: admin_staff');
-            exit;
-        }
-
-        $srcTable = ($currentType === 'admin') ? 'administrators' : 'receptionists';
-        $dstTable = ($newType === 'admin') ? 'administrators' : 'receptionists';
-
-        $stmt = $conn->prepare("SELECT username, password, email, profile_photo FROM `{$srcTable}` WHERE id = ?");
-        $stmt->bind_param('i', $targetId);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-
-        if ($row) {
-            if ($row['username'] === $admin && $newType !== 'admin') {
-                $_SESSION['staff_error'] = 'You cannot remove your own admin role.';
-            } else {
-                if ($currentType === 'admin') {
-                    $adminCount = (int)$conn->query('SELECT COUNT(*) AS c FROM administrators')->fetch_assoc()['c'];
-                    if ($adminCount <= 1) {
-                        $_SESSION['staff_error'] = 'Cannot demote the last admin account.';
-                        header('Location: admin_staff');
-                        exit;
-                    }
-                }
-
-                $ins = $conn->prepare("INSERT INTO `{$dstTable}` (username, password, email, profile_photo) VALUES (?,?,?,?)");
-                $ins->bind_param('ssss', $row['username'], $row['password'], $row['email'], $row['profile_photo']);
-                $ins->execute();
-                $ins->close();
-
-                $del = $conn->prepare("DELETE FROM `{$srcTable}` WHERE id = ?");
-                $del->bind_param('i', $targetId);
-                $del->execute();
-                $del->close();
-
-                log_activity($conn, $admin, 'Role Changed', "{$row['username']} changed to $newRole");
-                SecurityLogger::log($conn, 'ROLE_CHANGED', "{$row['username']} changed to {$newRole}", SecurityLogger::LEVEL_INFO, $admin);
-                $_SESSION['staff_success'] = "{$row['username']}'s role updated to $newRole.";
-            }
-        }
+        $_SESSION['staff_error'] = 'Account roles cannot be switched from Staff Management.';
     }
 
     if ($action === 'reset_password') {

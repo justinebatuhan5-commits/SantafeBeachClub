@@ -8,8 +8,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const bar = document.createElement('nav');
     bar.className = 'sf-bar';
     bar.setAttribute('aria-label', 'Workspace');
+    const isAdminPortal = (header.getAttribute('data-role') || '').toLowerCase() === 'admin';
+    const homeHref = isAdminPortal ? 'admin_dashboard' : 'dashboard';
     bar.innerHTML = `
-        <div class="sf-brand"><img src="assets/logo.jpg" alt="Santa Fe Beach Club">Santa Fe.</div>
+        <a class="sf-brand" href="${homeHref}" title="Santa Fe Beach Club — Go to Dashboard">
+            <span class="sf-brand-mark"><img src="assets/logo.jpg" alt="Santa Fe Beach Club"></span>
+            <span class="sf-brand-copy">
+                <span class="sf-brand-name">Santa Fe</span>
+                <span class="sf-brand-sub">Beach Club</span>
+            </span>
+        </a>
         <div class="sf-links"></div>
         <details class="sf-more">
             <summary aria-label="More pages">More</summary>

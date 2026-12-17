@@ -28,8 +28,7 @@
             <div class="admin-form-group">
                 <label>Role</label>
                 <select name="role">
-                    <option value="receptionist">Receptionist</option>
-                    <option value="admin">Admin</option>
+                    <option value="receptionist" selected>Receptionist</option>
                 </select>
             </div>
             <button type="submit" class="btn-primary" style="width:100%;justify-content:center;">Create Account</button>

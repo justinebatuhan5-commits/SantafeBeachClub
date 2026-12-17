@@ -95,16 +95,17 @@
 
                 <!-- Role -->
                 <div>
-                    <form method="POST" style="display:inline;">
-                        <?php echo $staffData['csrfField']; ?>
-                        <input type="hidden" name="action" value="change_role">
-                        <input type="hidden" name="staff_id" value="<?php echo (int)$s['id']; ?>">
-                        <input type="hidden" name="staff_type" value="<?php echo htmlspecialchars($staffType); ?>">
-                        <select name="new_role" class="js-role-select" style="padding:5px 8px;border-radius:7px;border:1.5px solid <?php echo $roleColor; ?>33;font-family:Outfit,sans-serif;font-size:11px;font-weight:700;color:<?php echo $roleColor; ?>;background:<?php echo $roleBg; ?>;cursor:pointer;">
-                            <option value="admin"        <?php echo $s['role'] === 'admin' ? 'selected' : ''; ?>>Admin</option>
-                            <option value="receptionist" <?php echo $s['role'] === 'receptionist' ? 'selected' : ''; ?>>Reception</option>
-                        </select>
-                    </form>
+                    <?php if ($s['role'] === 'admin'): ?>
+                        <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#7C533C;background:rgba(124,83,60,0.12);padding:4px 10px;border-radius:999px;border:1px solid rgba(124,83,60,0.24);white-space:nowrap;">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            Admin
+                        </span>
+                    <?php else: ?>
+                        <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#0369A1;background:rgba(3,105,161,0.1);padding:4px 10px;border-radius:999px;border:1px solid rgba(3,105,161,0.24);white-space:nowrap;">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            Receptionist
+                        </span>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Status -->
