@@ -467,9 +467,37 @@
         fb.hidden = false;
         fb.className = 'sf-reply-feedback ' + (tone || 'is-ok');
         fb.textContent = text;
+        if (fb._hideTimer) clearTimeout(fb._hideTimer);
+        fb._hideTimer = setTimeout(function() {
+            fb.hidden = true;
+            fb.textContent = '';
+        }, 3500);
+    }
+
+    function autoResizeReplyInput(ta) {
+        if (!ta) return;
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 108) + 'px';
+    }
+
+    function resolveInquiryApiUrl() {
+        return (window.location.pathname || '').indexOf('/frontend/') !== -1
+            ? '../backend/api/inquiry_reply_api.php'
+            : 'backend/api/inquiry_reply_api.php';
     }
 
     document.addEventListener('input', function(e) {
+        var replyInput = e.target.closest('[data-reply-input]');
+        if (replyInput) {
+            autoResizeReplyInput(replyInput);
+            var parentBox = replyInput.closest('[data-reply-box]');
+            var fb = parentBox ? parentBox.querySelector('[data-reply-feedback]') : null;
+            if (fb && !fb.hidden) {
+                fb.hidden = true;
+                fb.textContent = '';
+            }
+            return;
+        }
         var search = e.target.closest('[data-chat-search]');
         if (!search) return;
         currentSearchQuery = (search.value || '').trim().toLowerCase();
@@ -512,9 +540,15 @@
             if (sugInput) {
                 var replyText = sugBtn.getAttribute('data-suggest-reply') || '';
                 sugInput.value = replyText;
+                autoResizeReplyInput(sugInput);
                 sugInput.focus();
                 if (typeof sugInput.setSelectionRange === 'function') {
                     sugInput.setSelectionRange(replyText.length, replyText.length);
+                }
+                var sugFb = sugBox ? sugBox.querySelector('[data-reply-feedback]') : null;
+                if (sugFb && !sugFb.hidden) {
+                    sugFb.hidden = true;
+                    sugFb.textContent = '';
                 }
             }
             if (sugBox) {
@@ -568,7 +602,6 @@
         var message = input ? input.value.trim() : '';
 
         if (!inquiryId || !message) {
-            showFeedback(box, 'Please enter a reply message before sending.', 'is-err');
             if (input) input.focus();
             return;
         }
@@ -586,7 +619,7 @@
         allBtns.forEach(function(b) { b.disabled = true; });
         markUserActive();
 
-        fetch('../backend/api/inquiry_reply_api.php', {
+        fetch(resolveInquiryApiUrl(), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -610,7 +643,10 @@
                 return;
             }
 
-            if (input) input.value = '';
+            if (input) {
+                input.value = '';
+                input.style.height = '';
+            }
             if (data.reply) {
                 appendReplyItem(box, data.reply);
             }
@@ -662,7 +698,7 @@
         });
         if (!ids.length && !channel) return;
 
-        var pollUrl = '../backend/api/inquiry_reply_api.php?action=poll_threads&inquiry_ids='
+        var pollUrl = resolveInquiryApiUrl() + '?action=poll_threads&inquiry_ids='
             + encodeURIComponent(ids.slice(0, 250).join(','));
         if (channel) {
             pollUrl += '&channel=' + encodeURIComponent(channel)

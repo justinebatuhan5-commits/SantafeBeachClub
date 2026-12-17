@@ -136,6 +136,7 @@ html[data-design=modern] body .sf-management.sf-live-support {
         min-width:0;
         background:transparent!important;
         border:0!important;
+        outline:none!important;
         box-shadow:none!important;
         color:var(--sf-ink);
         font-size:14px;
@@ -144,6 +145,12 @@ html[data-design=modern] body .sf-management.sf-live-support {
         max-height:108px;
         padding:6px 4px!important;
         resize:none;
+    }
+    & .sf-reply-textarea:is(:focus,:focus-visible) {
+        outline:none!important;
+        border:0!important;
+        box-shadow:none!important;
+        background:transparent!important;
     }
     & .sf-reply-textarea::placeholder,& .sf-desk-search::placeholder {color:var(--sf-muted)}
     & .sf-btn-send-circle {
