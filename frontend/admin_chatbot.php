@@ -38,11 +38,6 @@ extract(sfbc_handle_admin_chatbot_page($conn, $admin), EXTR_SKIP);
     ?>
 
     <div class="admin-body">
-        <?php
-        $guest_communications_active = 'chatbot';
-        include __DIR__ . '/partials/_guest_communications_tabs.php';
-        ?>
-
         <?php if (!$tablesReady): ?>
             <div class="alert alert-error" style="margin-bottom:18px;">
                 <strong>Database migration pending:</strong> Run <code>php backend/scripts/migrate.php</code> from the command line to create the <code>chatbot_conversations</code>, <code>chatbot_messages</code>, and <code>chatbot_knowledge</code> tables.

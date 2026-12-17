@@ -1,7 +1,7 @@
         <!-- TAB 2: CONVERSATION MONITORING -->
         <section id="ai-tab-conversations" class="ai-panel <?php echo $activeTab === 'conversations' ? 'active' : ''; ?>">
             <!-- Conversation Monitoring Overview & Quick Filter KPI Strip -->
-            <div class="admin-card" style="margin-bottom:16px; border-left:4px solid #84563C;">
+            <div class="admin-card" style="margin-bottom:16px; border-left:4px solid var(--sf-ink,#84563C);">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
                     <div>
                         <h3 style="font-size:16px; font-weight:800; margin:0; color:var(--text-main, #0F172A);">Conversation Monitoring Center</h3>
@@ -53,7 +53,7 @@
                     <?php else: foreach ($unansweredMessages as $um): ?>
                         <tr>
                             <td>
-                                <a href="#conv-card-<?php echo (int)$um['conversation_id']; ?>" class="js-jump-conv" data-conv-id="<?php echo (int)$um['conversation_id']; ?>" style="font-weight:700; color:#84563C; text-decoration:underline;">
+                                <a href="#conv-card-<?php echo (int)$um['conversation_id']; ?>" class="js-jump-conv" data-conv-id="<?php echo (int)$um['conversation_id']; ?>" style="font-weight:700; color:var(--sf-ink,#84563C); text-decoration:underline;">
                                     #<?php echo (int)$um['conversation_id']; ?> &darr;
                                 </a>
                             </td>

@@ -138,6 +138,11 @@
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
+                            <tr id="noMatchingArrivals" hidden>
+                                <td colspan="4" role="status" style="text-align:center;padding:28px;color:var(--text-muted)">
+                                    No arrivals match your search and guest tier.
+                                </td>
+                            </tr>
                         <?php else: ?>
                             <tr>
                                 <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 36px 20px;">
@@ -167,7 +172,7 @@
                     $status = htmlspecialchars((string)$room['resolved_status']);
                     $roomJson = htmlspecialchars(json_encode($room), ENT_QUOTES, 'UTF-8');
                 ?>
-                    <div class="room-block <?php echo $status; ?>" data-room="<?php echo $roomJson; ?>" data-status="<?php echo $status; ?>" data-action="open-room-detail" title="Room <?php echo $num; ?> • <?php echo ucfirst($status); ?>"><?php echo $num; ?></div>
+                    <button type="button" class="room-block <?php echo $status; ?>" data-room="<?php echo $roomJson; ?>" data-status="<?php echo $status; ?>" data-action="open-room-detail" aria-haspopup="dialog" aria-label="Room <?php echo $num; ?> • <?php echo ucfirst($status); ?>" title="Room <?php echo $num; ?> • <?php echo ucfirst($status); ?>"><?php echo $num; ?></button>
                 <?php endforeach; ?>
             </div>
 

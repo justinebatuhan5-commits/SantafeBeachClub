@@ -217,7 +217,7 @@
             banner.style.setProperty('display', nextActive ? 'flex' : 'none', 'important');
         }
         if (subtitle) {
-            subtitle.textContent = nextActive ? 'Reception Desk · Live Support' : '24/7 Resort Concierge';
+            subtitle.textContent = nextActive ? 'Reception Desk · Live Support' : 'Resort Concierge';
         }
         if (inputEl) {
             if (nextActive) {
@@ -860,7 +860,7 @@
         }
     };
 
-    window.sfbcOnLangChange = function(lang) {
+    function localizeChatControls(lang) {
         const key = SFBC_UI_I18N[lang] ? lang : 'English';
         const dict = SFBC_UI_I18N[key];
         const inputEl = document.getElementById('sfbcChatInput');
@@ -883,7 +883,10 @@
         setChip('sfbcChipDir', dict.dir, dict.dirQ);
         setChip('sfbcChipOtp', dict.otp, null);
         setChip('sfbcChipStaff', dict.staff, null);
+    }
 
+    window.sfbcOnLangChange = function(lang) {
+        localizeChatControls(lang);
         if (typeof window.sfbcSyncLanguageToVoice === 'function') {
             window.sfbcSyncLanguageToVoice(lang || '');
         }
@@ -1036,7 +1039,8 @@
                 }
             } else if (data.success && data.reply) {
                 if (data.language && (!els.langSelect || !els.langSelect.value)) {
-                    window.sfbcOnLangChange(data.language);
+                    // A detected text language is not a guest-selected voice preference.
+                    localizeChatControls(data.language);
                 }
                 if (data.context_memory) {
                     window.sfbcUpdateContextBar(data.context_memory);

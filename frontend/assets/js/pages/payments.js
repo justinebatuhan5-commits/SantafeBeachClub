@@ -396,18 +396,26 @@
         var head = document.getElementById('paymentsStickyHead');
         if (!head) return;
         var root = document.documentElement;
+        var scrollArea = document.querySelector('.payments-ledger-card .table-responsive');
         function measure() {
-            var pageHeader = document.querySelector('header.page-header');
-            var topOffset = pageHeader ? pageHeader.getBoundingClientRect().height : 0;
+            var stickyBar = root.dataset.design === 'modern'
+                ? document.querySelector('.sf-bar')
+                : document.querySelector('header.page-header');
+            var topOffset = stickyBar ? stickyBar.getBoundingClientRect().height : 0;
             root.style.setProperty('--payments-sticky-top', Math.round(topOffset) + 'px');
             root.style.setProperty('--payments-head-height', Math.round(head.getBoundingClientRect().height) + 'px');
-            var stuck = head.getBoundingClientRect().top <= topOffset + 1 && window.scrollY > 0;
+            var stuck = (scrollArea && scrollArea.scrollTop > 2) ||
+                (head.getBoundingClientRect().top <= topOffset + 1 && window.scrollY > 0);
             head.classList.toggle('is-stuck', stuck);
         }
         measure();
+        if (scrollArea) {
+            scrollArea.addEventListener('scroll', measure, { passive: true });
+        }
         window.addEventListener('scroll', measure, { passive: true });
         window.addEventListener('resize', measure);
         window.addEventListener('load', measure);
+        document.addEventListener('sbc:design', measure);
     }
 
     document.addEventListener('DOMContentLoaded', function () {

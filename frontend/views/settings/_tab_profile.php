@@ -14,7 +14,7 @@ $active_tab       = $pageData['activeTab'];
                 <?php if ($hasProfilePhoto): ?>
                     <img src="<?php echo htmlspecialchars((string)$my_profile_photo, ENT_QUOTES, 'UTF-8'); ?>" alt="Profile Photo" style="width:84px; height:84px; border-radius:50%; object-fit:cover; border:3px solid var(--color-primary, #7C533C); box-shadow:0 4px 12px rgba(0,0,0,0.1);">
                 <?php else: ?>
-                    <div style="width:84px; height:84px; border-radius:50%; background:linear-gradient(135deg, #7C533C, #5C3D2B); color:#FFF; display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,0.1);">
+                    <div class="profile-initial" style="width:84px; height:84px; border-radius:50%; background:linear-gradient(135deg, #7C533C, #5C3D2B); color:#FFF; display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,0.1);">
                         <?php echo htmlspecialchars(strtoupper(substr($current_admin !== '' ? $current_admin : 'U', 0, 1)), ENT_QUOTES, 'UTF-8'); ?>
                     </div>
                 <?php endif; ?>

@@ -72,11 +72,20 @@
 </div>
 
 <!-- In-Browser QR Scanner Modal (Native getUserMedia + jsQR) -->
-<div id="qr-scanner-overlay">
+<div id="qr-scanner-overlay" role="dialog" aria-modal="true" aria-labelledby="qrScannerTitle">
     <div id="qr-scanner-box">
-        <button id="qr-close-btn" type="button" onclick="closeQrScanner()">&#215;</button>
-        <h3><img src="assets/logo.jpg" alt="Santa Fe Beach Club logo" class="qr-logo"> QR Code Scanner</h3>
-        <p class="qr-sub">Align the guest's booking QR code within the frame</p>
+        <div class="qr-modal-head">
+            <div class="qr-modal-brand">
+                <img src="assets/logo.jpg" alt="Santa Fe Beach Club" class="qr-logo">
+                <div class="qr-modal-titles">
+                    <h3 id="qrScannerTitle">QR Code Scanner</h3>
+                    <p class="qr-sub">Align the guest's booking QR code within the frame</p>
+                </div>
+            </div>
+            <button id="qr-close-btn" type="button" onclick="closeQrScanner()" aria-label="Close scanner">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
 
         <div id="qr-video-wrap">
             <video id="qr-video" autoplay playsinline muted></video>
@@ -87,8 +96,8 @@
             <div class="qr-corner br"></div>
             <div class="qr-scanline"></div>
             <div id="qr-success-flash">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none"
-                     stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="46" height="46" viewBox="0 0 24 24" fill="none"
+                     stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="10"/>
                     <polyline points="9 12 11 14 15 10"/>
                 </svg>
@@ -96,7 +105,9 @@
             </div>
         </div>
 
-        <div id="qr-status-text">Starting camera…</div>
-        <select id="qr-cam-select" style="display:none; margin-top:12px; width:100%; padding:10px 14px; border-radius:12px; background:rgba(30,41,59,0.9); color:#F1F5F9; border:1px solid rgba(255,255,255,0.15); font-family:'Outfit',sans-serif; font-size:13px; outline:none; cursor:pointer;"></select>
+        <div class="qr-modal-footer">
+            <div id="qr-status-text">Starting camera…</div>
+            <select id="qr-cam-select" aria-label="Select camera" style="display:none;"></select>
+        </div>
     </div>
 </div>

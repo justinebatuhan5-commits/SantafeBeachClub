@@ -53,7 +53,7 @@
         }
 
         toggle.addEventListener('click', function () {
-            if (window.matchMedia('(max-width: 1024px)').matches) {
+            if (root.dataset.design === 'modern' || window.matchMedia('(max-width: 1024px)').matches) {
                 document.dispatchEvent(new Event('sbc:close-navigation'));
                 return;
             }
@@ -186,7 +186,7 @@
             document.addEventListener('keydown', function (e) {
                 var activeEl = document.activeElement;
                 var typing = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable);
-                if (!typing && e.key === '/' && !root.classList.contains('sbc-sidebar-compact') && window.innerWidth > 1024) {
+                if (!typing && !e.defaultPrevented && e.key === '/' && !root.classList.contains('sbc-sidebar-compact') && window.innerWidth > 1024) {
                     e.preventDefault();
                     search.focus();
                     search.select();
@@ -201,6 +201,7 @@
         // Keep active page visible in sidebar scroll body if near bottom, otherwise keep brand & search at top
         var activeLink = body.querySelector('.sidebar-link.active, .nav-item.active');
         function alignSidebarScroll() {
+            if (root.dataset.design === 'modern') return;
             if (activeLink && typeof activeLink.scrollIntoView === 'function') {
                 var bodyRect = body.getBoundingClientRect();
                 var linkRect = activeLink.getBoundingClientRect();

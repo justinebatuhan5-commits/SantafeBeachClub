@@ -107,7 +107,10 @@ function showNotificationDetailModal(data) {
         formData.append('action', 'mark_read');
         formData.append('id', data.id);
 
-        fetch('../backend/api/notifications_api.php', {
+        var notifApiUrl = window.location.pathname.includes('/frontend/')
+            ? '../backend/api/notifications_api.php'
+            : 'backend/api/notifications_api.php';
+        fetch(notifApiUrl, {
             method: 'POST',
             body: formData
         })
@@ -149,7 +152,10 @@ function markAllNotifsRead(e) {
     var formData = new FormData();
     formData.append('action', 'mark_all_read');
 
-    fetch('../backend/api/notifications_api.php', {
+    var notifApiUrl = window.location.pathname.includes('/frontend/')
+        ? '../backend/api/notifications_api.php'
+        : 'backend/api/notifications_api.php';
+    fetch(notifApiUrl, {
         method: 'POST',
         body: formData
     })
@@ -192,6 +198,11 @@ document.addEventListener('click', function(e) {
 
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+        const menu = document.querySelector('#headerNotifMenu.open, #pageHeaderUserMenu.open');
+        if (menu) {
+            menu.classList.remove('open');
+            menu.querySelector('button')?.focus();
+        }
         closeGlobalNotifModal();
     }
 });

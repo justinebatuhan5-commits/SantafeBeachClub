@@ -71,7 +71,20 @@ $_ph_portal_badge      = $_phState['portal_badge'];
             <span class="resort-clock-badge">PST</span>
         </div>
 
+        <?php if ($_ph_is_admin): ?>
+        <?php $_ph_show_classic_search = (($active_page ?? '') === 'dashboard') && !str_contains((string)($header_extra_html ?? ''), 'id="dashboardSearch"'); ?>
+        <div class="admin-search-wrapper<?= $_ph_show_classic_search ? '' : ' sf-global-only' ?>">
+            <svg class="admin-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="adminGlobalSearch" class="admin-search-input" placeholder="Guest, booking ID, room..." aria-label="Search guests, booking IDs or rooms" autocomplete="off">
+            <div id="adminSearchResults" class="admin-search-dropdown" aria-live="polite"></div>
+        </div>
+        <?php endif; ?>
         <?php if (!empty($header_extra_html)) { echo $header_extra_html; } ?>
+
+        <!-- Voice AI Controller Trigger (shown when browser supports Web Speech API) -->
+        <button type="button" class="header-icon-btn header-voice-btn" id="headerVoiceBtn" hidden title="Voice AI Controller (Alt+V)" aria-label="Toggle Voice AI Controller" aria-pressed="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
 
         <!-- Notification Popover Menu -->
         <div class="header-notif-menu" id="headerNotifMenu">
@@ -154,6 +167,13 @@ $_ph_portal_badge      = $_phState['portal_badge'];
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="header-user-dropdown">
+                <div class="sf-account"><?= htmlspecialchars($_ph_username . ' · ' . $_ph_role_label, ENT_QUOTES, 'UTF-8') ?></div>
+                <label class="design-choice">Design
+                    <select id="workspaceDesign">
+                        <option value="modern">Modern</option>
+                        <option value="classic">Classic</option>
+                    </select>
+                </label>
                 <?php if ($_ph_is_admin): ?>
                 <a href="dashboard">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -186,6 +206,13 @@ $_ph_portal_badge      = $_phState['portal_badge'];
         </div>
     </div>
 </header>
+<link rel="stylesheet" href="assets/css/components/modern-staff.css?v=<?= filemtime(__DIR__.'/../assets/css/components/modern-staff.css') ?>">
+<link rel="stylesheet" href="<?php echo $base_url ?? ''; ?>assets/css/components/staff-voice-control.css?v=<?= (int) @filemtime(__DIR__.'/../assets/css/components/staff-voice-control.css') ?>">
+<?php if ($_ph_is_admin): ?>
+<script defer src="assets/js/components/admin-search.js?v=<?= filemtime(__DIR__.'/../assets/js/components/admin-search.js') ?>"></script>
+<?php endif; ?>
+<script defer src="assets/js/components/workspace-design.js?v=<?= filemtime(__DIR__.'/../assets/js/components/workspace-design.js') ?>"></script>
+<script defer src="<?php echo $base_url ?? ''; ?>assets/js/components/staff-voice-control.js?v=<?= (int) @filemtime(__DIR__.'/../assets/js/components/staff-voice-control.js') ?>"></script>
 
 <!-- ── Global Notification Detail Modal ── -->
 <div id="globalNotifDetailModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">

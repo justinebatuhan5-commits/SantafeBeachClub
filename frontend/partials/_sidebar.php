@@ -22,9 +22,32 @@ $_pending_refunds   = $_sidebarState['pending_refunds'];
 ?>
 <script>
 (function() {
-    document.documentElement.classList.add('sbc-sidebar-dropdown', 'sbc-sidebar-docked');
+    const root = document.documentElement;
+    root.classList.add('sbc-sidebar-dropdown', 'sbc-sidebar-docked');
+    // Choose the layout before the first sidebar element can be painted.
+    let design = 'modern';
+    try {
+        root.dataset.theme = localStorage.getItem('sbc_dark_mode') === 'true' ? 'dark' : 'light';
+        if (localStorage.getItem('sfbc.workspace.design') === 'classic') design = 'classic';
+    } catch { /* Storage is optional. */ }
+    root.dataset.design = design;
+    window.addEventListener('DOMContentLoaded', () => {
+        // Leave the server-rendered navigation accessible if the enhancement fails.
+        if (root.dataset.design === 'modern' && !document.querySelector('.sf-bar')) {
+            root.dataset.design = 'classic';
+            document.dispatchEvent(new Event('sbc:design'));
+        }
+    }, { once: true });
 })();
 </script>
+<style>
+    /* Keep layout measurements available while the Modern navigation is assembled.
+       The DOMContentLoaded fallback above also releases this gate on script failure. */
+    html[data-design="modern"]:not(:has(.sf-bar)) { background: #f5f4f2 !important; }
+    html[data-design="modern"][data-theme="dark"]:not(:has(.sf-bar)) { background: #151514 !important; }
+    html[data-design="modern"]:not(:has(.sf-bar)) body { opacity: 0 !important; pointer-events: none; }
+</style>
+<link rel="stylesheet" href="assets/css/components/workspace-design.css?v=<?= filemtime(__DIR__.'/../assets/css/components/workspace-design.css') ?>">
 
 <?php
 if ($_is_admin) {

@@ -11,7 +11,7 @@
         <div class="admin-card staff-list-card" style="overflow:hidden;">
             <div class="admin-card-header" style="padding:20px 24px;border-bottom:1px solid var(--border-light);background:linear-gradient(135deg,rgba(124,83,60,0.04),rgba(180,130,90,0.02));">
                 <div style="display:flex;align-items:center;gap:10px;">
-                    <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#7C533C,#b4824a);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(124,83,60,0.3);flex-shrink:0;">
+                    <div class="staff-heading-icon" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#7C533C,#b4824a);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(124,83,60,0.3);flex-shrink:0;">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </div>
                     <div>
@@ -35,7 +35,7 @@
             </div>
 
             <!-- Staff Rows -->
-            <div>
+            <div class="staff-rows-scroll">
             <?php foreach ($staffData['staffRows'] as $s):
                 $isLocked  = $s['is_locked'];
                 $isMe      = $s['is_me'];

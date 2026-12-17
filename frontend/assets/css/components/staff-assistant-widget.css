@@ -10,36 +10,41 @@
     pointer-events: none !important;
 }
 #sfbcStaffAiToggle {
-    height: 46px !important;
-    padding: 0 16px !important;
-    border-radius: 999px !important;
-    background: linear-gradient(135deg, #0F172A, #1E293B) !important;
+    width: 52px !important;
+    height: 52px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    background: linear-gradient(145deg, #1E293B, #0F172A) !important;
     color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.18) !important;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35) !important;
+    border: 1.5px solid rgba(125, 211, 252, 0.28) !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     cursor: pointer !important;
     display: flex !important;
     align-items: center !important;
-    gap: 8px !important;
-    font-size: 12.5px !important;
-    font-weight: 700 !important;
+    justify-content: center !important;
     pointer-events: auto !important;
     touch-action: manipulation !important;
     user-select: none !important;
     -webkit-user-select: none !important;
-    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease !important;
 }
 #sfbcStaffAiToggle:hover {
-    transform: scale(1.04) !important;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.45) !important;
+    transform: translateY(-2px) scale(1.06) !important;
+    border-color: rgba(56, 189, 248, 0.6) !important;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.45), 0 0 0 4px rgba(56, 189, 248, 0.14) !important;
 }
 #sfbcStaffAiToggle:active {
-    transform: scale(0.96) !important;
+    transform: scale(0.95) !important;
+}
+html[data-theme="dark"] #sfbcStaffAiToggle {
+    background: linear-gradient(145deg, #27272a, #18181b) !important;
+    border-color: rgba(125, 211, 252, 0.35) !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
 #sfbcStaffAiBox {
     display: none;
     position: fixed !important;
-    bottom: 78px !important;
+    bottom: 84px !important;
     right: 22px !important;
     width: 370px !important;
     max-width: calc(100vw - 32px) !important;

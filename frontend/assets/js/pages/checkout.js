@@ -30,9 +30,13 @@
 
     function filterCheckoutTable() {
         const input = document.getElementById('checkoutSearch');
-        const q = (input ? input.value : '').toLowerCase();
+        const raw = (input ? input.value : '').trim().toLowerCase();
+        const refMatch = raw.match(/^ref-0*(\d+)$/);
+        const alt = refMatch ? '#' + refMatch[1] : '';
         document.querySelectorAll('.reservations-table tbody tr').forEach((row) => {
-            row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+            const text = row.innerText.toLowerCase();
+            const matched = !raw || text.includes(raw) || (alt && text.includes(alt));
+            row.style.display = matched ? '' : 'none';
         });
     }
 
@@ -71,6 +75,11 @@
     const searchInput = document.getElementById('checkoutSearch');
     if (searchInput) {
         searchInput.addEventListener('input', filterCheckoutTable);
+        const initialQuery = new URLSearchParams(window.location.search).get('search');
+        if (initialQuery) {
+            searchInput.value = initialQuery;
+            filterCheckoutTable();
+        }
     }
 
     const overdueModal = document.getElementById('overdueModal');

@@ -15,34 +15,58 @@ $statusClasses = [
     'Cancelled'       => 'badge-cancelled',
 ];
 ?>
-<div class="admin-card res-filter-card">
-    <div class="res-filter-bar">
-        <div class="search-wrapper res-search-wrapper">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="text" placeholder="Search guests, rooms…" class="search-input res-search-input" id="reservationSearch">
+<div class="admin-card res-shell-card">
+    <div class="res-card-top">
+        <div class="res-top-row">
+            <div>
+                <h3>Guest Reservations Register</h3>
+                <p class="res-card-subtitle">Showing live reservation records</p>
+            </div>
+            <a href="book" target="_blank" class="btn-primary res-inline-new-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>New Booking</span>
+            </a>
         </div>
-        <form method="GET" action="admin_reservations" class="res-status-form">
-            <span class="res-status-label">Filter Status:</span>
-            <select name="status" class="res-status-select" data-auto-submit-status>
-                <option value="" <?php echo $selectedStatus === '' ? 'selected' : ''; ?>>All Statuses (<?php echo $totalCount; ?>)</option>
-                <option value="Confirmed" <?php echo $selectedStatus === 'Confirmed' ? 'selected' : ''; ?>>Confirmed (<?php echo $confirmedCount; ?>)</option>
-                <option value="Pending" <?php echo $selectedStatus === 'Pending' ? 'selected' : ''; ?>>Pending (<?php echo $pendingCount; ?>)</option>
-                <option value="Checked In" <?php echo $selectedStatus === 'Checked In' ? 'selected' : ''; ?>>Checked In (<?php echo $checkedInCount; ?>)</option>
-                <option value="Checked Out" <?php echo $selectedStatus === 'Checked Out' ? 'selected' : ''; ?>>Checked Out</option>
-                <option value="Cancelled" <?php echo $selectedStatus === 'Cancelled' ? 'selected' : ''; ?>>Cancelled</option>
-            </select>
-            <?php if ($selectedStatus !== ''): ?>
-                <a href="admin_reservations" class="btn-secondary res-clear-filter">Clear Filter</a>
-            <?php endif; ?>
-        </form>
-    </div>
-</div>
 
-<div class="admin-card">
-    <div class="admin-card-header">
-        <div>
-            <h3>Guest Reservations Register</h3>
-            <p class="res-card-subtitle">Showing live reservation records</p>
+        <div class="res-filter-bar">
+            <div class="res-filter-left">
+                <div class="search-wrapper res-search-wrapper">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" placeholder="Search guests, rooms…" class="search-input res-search-input" id="reservationSearch">
+                </div>
+                <div class="res-status-pills" role="navigation" aria-label="Quick status filter">
+                    <a href="admin_reservations" class="res-status-pill<?php echo $selectedStatus === '' ? ' is-active' : ''; ?>">
+                        <span>All</span>
+                        <span class="res-pill-count"><?php echo $totalCount; ?></span>
+                    </a>
+                    <a href="admin_reservations?status=Confirmed" class="res-status-pill<?php echo $selectedStatus === 'Confirmed' ? ' is-active' : ''; ?>">
+                        <span>Confirmed</span>
+                        <span class="res-pill-count"><?php echo $confirmedCount; ?></span>
+                    </a>
+                    <a href="admin_reservations?status=Pending" class="res-status-pill<?php echo $selectedStatus === 'Pending' ? ' is-active' : ''; ?>">
+                        <span>Pending</span>
+                        <span class="res-pill-count"><?php echo $pendingCount; ?></span>
+                    </a>
+                    <a href="admin_reservations?status=Checked+In" class="res-status-pill<?php echo $selectedStatus === 'Checked In' ? ' is-active' : ''; ?>">
+                        <span>Checked In</span>
+                        <span class="res-pill-count"><?php echo $checkedInCount; ?></span>
+                    </a>
+                </div>
+            </div>
+
+            <form method="GET" action="admin_reservations" class="res-status-form">
+                <select name="status" class="res-status-select" aria-label="Filter by reservation status" data-auto-submit-status>
+                    <option value="" <?php echo $selectedStatus === '' ? 'selected' : ''; ?>>All Statuses (<?php echo $totalCount; ?>)</option>
+                    <option value="Confirmed" <?php echo $selectedStatus === 'Confirmed' ? 'selected' : ''; ?>>Confirmed (<?php echo $confirmedCount; ?>)</option>
+                    <option value="Pending" <?php echo $selectedStatus === 'Pending' ? 'selected' : ''; ?>>Pending (<?php echo $pendingCount; ?>)</option>
+                    <option value="Checked In" <?php echo $selectedStatus === 'Checked In' ? 'selected' : ''; ?>>Checked In (<?php echo $checkedInCount; ?>)</option>
+                    <option value="Checked Out" <?php echo $selectedStatus === 'Checked Out' ? 'selected' : ''; ?>>Checked Out</option>
+                    <option value="Cancelled" <?php echo $selectedStatus === 'Cancelled' ? 'selected' : ''; ?>>Cancelled</option>
+                </select>
+                <?php if ($selectedStatus !== ''): ?>
+                    <a href="admin_reservations" class="btn-secondary res-clear-filter">Clear</a>
+                <?php endif; ?>
+            </form>
         </div>
     </div>
 

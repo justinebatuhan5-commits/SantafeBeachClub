@@ -7,6 +7,19 @@
 
     let monthlyRevChartInstance = null;
     let statusBreakdownChartInstance = null;
+    function revenuePalette() {
+        const root = document.documentElement;
+        if (root.getAttribute('data-design') !== 'modern') return ['#84563C', '#6B442E'];
+        return root.getAttribute('data-theme') === 'dark' ? ['#f5f4f2', '#c1c0bd'] : ['#20201f', '#555553'];
+    }
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(() => {
+            if (!monthlyRevChartInstance) return;
+            const bars = monthlyRevChartInstance.data.datasets[0];
+            [bars.backgroundColor, bars.hoverBackgroundColor] = revenuePalette();
+            monthlyRevChartInstance.update('none');
+        }).observe(document.documentElement, { attributeFilter: ['data-theme','data-design'] });
+    }
     let monthlyDrilldownSeq = 0;
 
     const currentFilter = {
@@ -375,8 +388,8 @@
                                 type: 'bar',
                                 label: 'Gross Verified Revenue (₱)',
                                 data: grossValues,
-                                backgroundColor: '#84563C',
-                                hoverBackgroundColor: '#6B442E',
+                                backgroundColor: revenuePalette()[0],
+                                hoverBackgroundColor: revenuePalette()[1],
                                 borderRadius: 4,
                                 barThickness: 18,
                                 order: 2
@@ -728,7 +741,7 @@
                                 </div>
                             </td>
                             <td style="font-weight:700;">${formatPeso(rt.adr || 0, 0)}</td>
-                            <td style="font-weight:700; color:#84563C;">${formatPeso(rt.revpar || 0, 0)}</td>
+                            <td style="font-weight:700; color:var(--sf-ink,#84563C);">${formatPeso(rt.revpar || 0, 0)}</td>
                             <td style="text-align:right; font-weight:800; color:var(--text-main);">${formatPeso(rt.verified_revenue || 0, 0)}</td>
                         </tr>
                         `;

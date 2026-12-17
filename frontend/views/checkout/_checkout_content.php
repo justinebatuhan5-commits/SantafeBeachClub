@@ -25,6 +25,7 @@ $showSuccess          = $checkoutData['showSuccess'];
             <h2>Current Guests (Pending Departure)</h2>
         </div>
 
+        <div class="table-responsive">
         <table class="reservations-table">
             <thead>
                 <tr>
@@ -77,6 +78,7 @@ $showSuccess          = $checkoutData['showSuccess'];
                 <?php endif; ?>
             </tbody>
         </table>
+        </div>
     </div>
 </section>
 

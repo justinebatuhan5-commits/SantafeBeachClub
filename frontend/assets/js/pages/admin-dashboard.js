@@ -184,7 +184,7 @@
                 const values = revData.data || [];
                 const trajectoryDates = resolveTrajectoryDates(revData, labels.length);
                 rCanvas.style.display = 'block';
-                new Chart(rCanvas.getContext('2d'), {
+                const chart = new Chart(rCanvas.getContext('2d'), {
                     type: 'line',
                     data: {
                         labels: labels,
@@ -252,6 +252,43 @@
                         }
                     }
                 });
+                const series = values.map(Number);
+                if (document.createElementNS && series.length > 1 && series.every(Number.isFinite)) {
+                    const low = Math.min(...series);
+                    const range = Math.max(...series) - low;
+                    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    svg.setAttribute('class', 'sf-spark');
+                    svg.setAttribute('viewBox', '0 0 240 32');
+                    svg.setAttribute('preserveAspectRatio', 'none');
+                    svg.setAttribute('aria-hidden', 'true');
+                    const line = document.createElementNS(svg.namespaceURI, 'polyline');
+                    line.setAttribute('points', series.map((v,i) =>
+                        (i * 240 / (series.length - 1)) + ',' + (range ? 29 - 26 * (v - low) / range : 16)
+                    ).join(' '));
+                    line.setAttribute('fill','none');
+                    line.setAttribute('stroke','white');
+                    line.setAttribute('stroke-width','2');
+                    svg.append(line);
+                    document.querySelector('#kpi-daily-rev')?.closest('.stat-card')?.append(svg);
+                }
+                function styleChart() {
+                    const modern = document.documentElement.dataset.design === 'modern';
+                    const dark = document.documentElement.dataset.theme === 'dark';
+                    const line = chart.data.datasets[0];
+                    line.borderColor = line.pointBackgroundColor = modern ? (dark ? '#fafafa' : '#191918') : primaryColor;
+                    line.backgroundColor = modern ? (dark ? '#ffffff18' : '#19191812') : primaryGradColor;
+                    for (const scale of Object.values(chart.options.scales)) {
+                        scale.ticks.color = modern ? (dark ? '#c5c5c5' : '#62615f') : tickColor;
+                        scale.grid.color = modern ? (dark ? '#ffffff18' : '#19191814') : gridColor;
+                    }
+                    chart.update('none');
+                }
+                if (typeof MutationObserver !== 'undefined') {
+                    new MutationObserver(styleChart).observe(document.documentElement, {
+                        attributes:true, attributeFilter:['data-theme','data-design']
+                    });
+                    styleChart();
+                }
             }
         } catch (e) {
             console.error('Revenue trajectory error:', e);
@@ -456,48 +493,6 @@
         }
     }
 
-    let searchTimeout = null;
-    function adminSearch(q) {
-        const dropdown = document.getElementById('adminSearchResults');
-        if (!dropdown) return;
-        q = q.trim();
-        if (!q) {
-            dropdown.classList.remove('open');
-            dropdown.innerHTML = '';
-            return;
-        }
-
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(() => {
-            fetch('../backend/api/admin_search_api.php?q=' + encodeURIComponent(q))
-                .then(res => res.json())
-                .then(results => {
-                    if (!results.length) {
-                        dropdown.innerHTML = '<div class="search-no-results">No records found for "<strong>' + Security.escapeHTML(q) + '</strong>"</div>';
-                        dropdown.classList.add('open');
-                        return;
-                    }
-
-                    let html = '';
-                    results.forEach(item => {
-                        const initials = item.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
-                        html += `<a class="search-result-item" href="${Security.escapeHTML(Security.safeURL(item.url))}">
-                            <div class="search-result-avatar">${Security.escapeHTML(initials)}</div>
-                            <div style="min-width:0;">
-                                <div class="search-result-name">${Security.escapeHTML(item.name)}</div>
-                                <div class="search-result-meta">${Security.escapeHTML(item.sub)}</div>
-                            </div>
-                            <span class="badge badge-pending" style="margin-left:auto;">${Security.escapeHTML(item.status)}</span>
-                        </a>`;
-                    });
-
-                    dropdown.innerHTML = html;
-                    dropdown.classList.add('open');
-                })
-                .catch(err => console.error('Search error:', err));
-        }, 200);
-    }
-
     function initOverdueModal() {
         const names = Array.isArray(pageData.overdueGuestNames) ? pageData.overdueGuestNames : [];
         if (names.length > 0) {
@@ -536,13 +531,6 @@
         loadDashboardData();
         initOverdueModal();
 
-        const searchInput = document.getElementById('adminGlobalSearch');
-        if (searchInput) {
-            searchInput.addEventListener('input', function () {
-                adminSearch(this.value);
-            });
-        }
-
         document.querySelectorAll('img[data-fallback-src]').forEach(function (img) {
             img.addEventListener('error', function () {
                 if (!this.dataset.fallbackApplied) {
@@ -554,11 +542,6 @@
     });
 
     document.addEventListener('click', function (e) {
-        if (!e.target.closest('.admin-search-wrapper')) {
-            const dd = document.getElementById('adminSearchResults');
-            if (dd) dd.classList.remove('open');
-        }
-
         const refreshBtn = e.target.closest('[data-action="refresh-audit"]');
         if (refreshBtn) {
             refreshAuditFeed(refreshBtn);

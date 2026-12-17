@@ -34,6 +34,16 @@ $renderNotifIcon = static function (string $type): string {
             <p class="notif-feed-subtitle">Click any alert to inspect details or jump directly to the related record.</p>
         </div>
         <div class="notif-header-badges">
+            <?php if ($unreadCount > 0): ?>
+                <form method="POST" action="<?php echo htmlspecialchars($notifActionRoute, ENT_QUOTES, 'UTF-8'); ?>" class="notif-inline-mark-all-form">
+                    <?php echo $notifData['csrfField'] ?? ''; ?>
+                    <input type="hidden" name="action" value="mark_all_read">
+                    <button type="submit" class="notif-inline-mark-all-btn" title="Mark All as Read">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
+                        <span>Mark All Read</span>
+                    </button>
+                </form>
+            <?php endif; ?>
             <span class="section-count" id="notifUnreadPill"><?php echo $unreadCount; ?> unread</span>
             <span class="section-count section-count--muted" id="notifVisibleCount"><?php echo $totalCount; ?> total</span>
         </div>

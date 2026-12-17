@@ -1,0 +1,63 @@
+/* Authentication screens have no workspace header or sidebar. */
+html[data-design=modern] {
+    --access-bg:#f5f4f2;--access-paper:#fffefa;--access-text:#191918;
+    --access-muted:#615f5b;--access-edge:#dfddd9;
+    &[data-theme=dark] {
+        --access-bg:#151514;--access-paper:#232322;--access-text:#faf9f6;
+        --access-muted:#c8c7c3;--access-edge:#484844;color-scheme:dark;
+    }
+    & body {
+        background:var(--access-bg);color:var(--access-text);font-family:Outfit,'Segoe UI',sans-serif;
+        --text-primary:var(--access-text);--text-muted:var(--access-muted);
+    }
+    & .bg-overlay {background:linear-gradient(100deg,#10100feb,#14141280)}
+    & .bg-backdrop {filter:grayscale(.7) brightness(.55)}
+    & .bg-slide {filter:saturate(.45)}
+    & .hero-section {color:#fff}
+    & .hero-section :is(.hero-title,.hero-title span,.hero-brand-name,.hero-brand-sub,.hero-subtitle,
+        .clock-label,.clock-time,.clock-date,.hero-badge-tag,.terminal-pill,.system-pill) {
+        color:#fff;-webkit-text-fill-color:currentColor;background-image:none;font-family:inherit;
+    }
+    & .hero-section .hero-title {font-weight:600;letter-spacing:-.04em}
+    & body :is(.form-card,.card,.otp-wrapper,.portal-lock-modal) {
+        background:var(--access-paper);color:var(--access-text);border-radius:26px;
+        border:1px solid var(--access-edge);box-shadow:0 18px 55px #0002;
+    }
+    & body :is(.card-title,.form-title,.logo-text,.logo-text h1,.otp-brand-name,.email-highlight,
+        .input-label,.portal-lock-title,.card h1,.card label) {
+        font-family:inherit;color:var(--access-text);-webkit-text-fill-color:currentColor;background-image:none;
+    }
+    & body :is(.card-title,.form-title,.card h1) {letter-spacing:-.035em;font-weight:650}
+    & body :is(.card-desc,.form-subtitle,.otp-brand-sub,.otp-footer,.countdown-text,.input-icon,.toggle-pw-btn,
+        .switch-portal-wrap,.portal-lock-msg,.card > p,.logo-text p) {color:var(--access-muted)}
+    & body .slide-dot.active {background:white;box-shadow:0 0 0 2px #0002}
+    & body .input-box input:focus ~ .input-icon {color:var(--access-text)}
+    & body .otp-expiry-banner:not(.is-warning,.is-expired) {
+        background:var(--access-bg);color:var(--access-text);border-color:var(--access-edge);
+    }
+    & body .otp-expiry-banner:not(.is-warning,.is-expired) :is(.otp-expiry-timer,.otp-expiry-label) {color:var(--access-text)}
+    & body .otp-expiry-banner:not(.is-warning,.is-expired) .otp-expiry-progress {background:var(--access-text)}
+    & body :is(.card-badge,.otp-portal-pill,.card .icon,.portal-lock-icon-wrap) {
+        border-radius:30px;color:var(--access-text);background:var(--access-bg);border-color:var(--access-edge);
+    }
+    & body :is(.input-box input,.otp-digit,.card input:not([type=hidden])):not(.is-invalid) {
+        color:var(--access-text);background:var(--access-bg);border:1px solid var(--access-edge);border-radius:14px;
+        &::placeholder {color:var(--access-muted)}
+        &:focus {border-color:var(--access-text);box-shadow:0 0 0 2px var(--access-edge)}
+    }
+    & body :is(.btn-submit,.btn-verify,.login-btn,.card button[type=submit],.btn-portal-dismiss) {
+        color:var(--access-paper);background:var(--access-text);border:0;border-radius:40px;box-shadow:none;
+        &:enabled:hover {background:var(--access-text);opacity:.88;box-shadow:none}
+    }
+    & body :is(.switch-portal-wrap a,.back-link,.back,.btn-link,.input-block a) {
+        color:var(--access-text);text-underline-offset:3px;
+    }
+    & body :is(.form-card,.card,.otp-wrapper) :is(button,a):focus-visible {
+        outline:2px solid var(--access-text);outline-offset:3px;
+    }
+    @media(max-width:540px) {
+        & body :is(.form-card,.card,.otp-wrapper) {padding:24px 18px;max-width:100%;min-width:0}
+        & .otp-inputs {gap:5px}
+        & body .otp-digit {min-width:0;flex:1;max-width:48px;padding-inline:0}
+    }
+}

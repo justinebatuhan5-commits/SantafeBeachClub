@@ -311,24 +311,23 @@
         });
     })();
 
-    window.sfbcStaffQuickAsk = function(q) {
+    window.sfbcStaffAsk = async function(question, options) {
+        const text = String(question || '').trim();
+        if (!text) return { ok: false, reply: '' };
+        if (isSending) return { ok: false, reply: 'Please wait for the current request to finish.' };
         const els = getStaffEls();
-        if (!els.input) return;
-        applyBoxOpen(true, { focus: false, persist: true });
-        els.input.value = q;
-        window.sfbcStaffSend();
-    };
+        if (!els.messages) return { ok: false, reply: 'Staff assistant panel is not available.' };
 
-    window.sfbcStaffSend = async function() {
-        if (isSending) return;
-        const els = getStaffEls();
-        if (!els.input || !els.messages) return;
-        const text = (els.input.value || '').trim();
-        if (!text) return;
+        const opts = options || {};
+        if (opts.openBox !== false) {
+            applyBoxOpen(true, { focus: false, persist: true });
+        }
 
         isSending = true;
-        els.input.value = '';
-        staffState.draft = '';
+        if (opts.clearInput && els.input) {
+            els.input.value = '';
+            staffState.draft = '';
+        }
 
         renderBubble('user', text, els.messages);
         staffState.messages.push({ role: 'user', text: text });
@@ -361,8 +360,9 @@
             if (loadingDiv.parentNode) {
                 loadingDiv.parentNode.removeChild(loadingDiv);
             }
+            const ok = Boolean(data && data.reply);
             const replyText = (data && (data.reply || data.error)) || 'No response.';
-            const role = (data && data.reply) ? 'assistant' : 'error';
+            const role = ok ? 'assistant' : 'error';
             renderBubble(role, replyText, els.messages);
             staffState.messages.push({ role: role, text: replyText });
             if (staffState.messages.length > MAX_HISTORY) {
@@ -373,6 +373,7 @@
             if (!isLoggingOut) {
                 writeStaffState(staffState);
             }
+            return { ok: ok, reply: replyText };
         } catch (e) {
             if (loadingDiv.parentNode) {
                 loadingDiv.parentNode.removeChild(loadingDiv);
@@ -388,8 +389,21 @@
             if (!isLoggingOut) {
                 writeStaffState(staffState);
             }
+            return { ok: false, reply: errText };
         } finally {
             isSending = false;
         }
+    };
+
+    window.sfbcStaffQuickAsk = function(q) {
+        return window.sfbcStaffAsk(q, { openBox: true, clearInput: false });
+    };
+
+    window.sfbcStaffSend = async function() {
+        const els = getStaffEls();
+        if (!els.input) return;
+        const text = (els.input.value || '').trim();
+        if (!text) return;
+        return window.sfbcStaffAsk(text, { openBox: false, clearInput: true });
     };
 })();

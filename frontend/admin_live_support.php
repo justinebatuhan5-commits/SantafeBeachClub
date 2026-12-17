@@ -31,6 +31,7 @@ $liveChatThreads = sf_inquiry_get_threads($conn, $liveChatIds);
     <title>Live Support Chats - Santa Fe Beach Club</title>
     <link rel="stylesheet" href="assets/css/admin.css?v=<?php echo filemtime(__DIR__ . '/assets/css/admin.css'); ?>">
 <?php sf_reply_ui_render_styles(); ?>
+    <link rel="stylesheet" href="assets/css/pages/live-support.css?v=<?= filemtime(__DIR__ . '/assets/css/pages/live-support.css') ?>">
 <?php require __DIR__ . '/partials/_responsive.php'; ?>
 </head>
 <body>
@@ -38,7 +39,7 @@ $liveChatThreads = sf_inquiry_get_threads($conn, $liveChatIds);
     $active_page = 'live_support';
     require_once 'partials/_sidebar.php';
     ?>
-    <div class="admin-main">
+    <div class="admin-main sf-live-support">
         <?php
         $page_title = 'Live Support Chats';
         $page_subtitle = 'Chat live with guests who requested Reception Staff through "Need a human?" in the AI Concierge.';

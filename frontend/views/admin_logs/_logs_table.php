@@ -5,36 +5,52 @@ $filterAction = $logsData['filterAction'];
 $filterDate   = $logsData['filterDate'];
 $pageNum      = $logsData['pageNum'];
 $totalPages   = $logsData['totalPages'];
+$clearAction  = $tab === 'security' ? 'clear_security_logs' : 'clear_logs';
 ?>
-<!-- Tabs Navigation -->
-<div style="display:flex; gap:10px; margin-bottom:20px; border-bottom:1px solid #E2E8F0; padding-bottom:12px;">
-    <a href="admin_logs?tab=activity" style="padding:8px 16px; border-radius:8px; font-weight:600; font-size:14px; text-decoration:none; display:flex; align-items:center; gap:8px; <?php echo $tab === 'activity' ? 'background:#7C533C; color:#fff;' : 'background:#F1F5F9; color:#475569;'; ?>">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        Activity Logs
-    </a>
-    <a href="admin_logs?tab=security" style="padding:8px 16px; border-radius:8px; font-weight:600; font-size:14px; text-decoration:none; display:flex; align-items:center; gap:8px; <?php echo $tab === 'security' ? 'background:#7C533C; color:#fff;' : 'background:#F1F5F9; color:#475569;'; ?>">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Security &amp; Threat Monitoring
-    </a>
-</div>
+<div class="admin-card logs-shell-card">
+    <div class="logs-card-top">
+        <div class="logs-top-row">
+            <!-- Tabs Navigation -->
+            <div class="log-navigation" role="tablist" aria-label="Log categories">
+                <a href="admin_logs?tab=activity" class="logs-tab-link<?php echo $tab === 'activity' ? ' is-active' : ''; ?>" <?= $tab === 'activity' ? 'aria-current="page"' : '' ?>>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span>Activity Logs</span>
+                </a>
+                <a href="admin_logs?tab=security" class="logs-tab-link<?php echo $tab === 'security' ? ' is-active' : ''; ?>" <?= $tab === 'security' ? 'aria-current="page"' : '' ?>>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <span>Security &amp; Threat Monitoring</span>
+                </a>
+            </div>
 
-<!-- Filters -->
-<form method="GET" class="filter-bar" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-    <input type="hidden" name="tab" value="<?php echo htmlspecialchars($tab); ?>">
-    <input type="text" name="user" placeholder="Filter by username/IP" value="<?php echo htmlspecialchars($filterUser); ?>">
-    <input type="text" name="action_type" placeholder="Filter by event/action" value="<?php echo htmlspecialchars($filterAction); ?>">
-    <input type="date" name="date" value="<?php echo htmlspecialchars($filterDate); ?>">
-    <button type="submit" class="btn-primary">Filter</button>
-    <a href="admin_logs?tab=<?php echo urlencode($tab); ?>" class="btn-secondary">Clear</a>
-    <a href="admin_logs?tab=<?php echo urlencode($tab); ?>&amp;export=csv&amp;user=<?php echo urlencode($filterUser); ?>&amp;action_type=<?php echo urlencode($filterAction); ?>&amp;date=<?php echo urlencode($filterDate); ?>"
-       class="btn-secondary"
-       style="margin-left:auto; display:inline-flex; align-items:center; gap:6px; background:#F8FAFC; border:1px solid #CBD5E1; color:#334155; font-weight:600; text-decoration:none; padding:8px 14px; border-radius:8px;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Export CSV
-    </a>
-</form>
+            <div class="logs-top-actions">
+                <a href="admin_logs?tab=<?php echo urlencode($tab); ?>&amp;export=csv&amp;user=<?php echo urlencode($filterUser); ?>&amp;action_type=<?php echo urlencode($filterAction); ?>&amp;date=<?php echo urlencode($filterDate); ?>"
+                   class="logs-action-btn logs-export-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Export CSV</span>
+                </a>
+                <form method="POST" class="js-confirm-only logs-inline-clear-form" data-confirm-title="Clear Logs" data-confirm-msg="Clear these logs? This cannot be undone." data-confirm-icon="trash" data-confirm-icon-bg="#FEE2E2">
+                    <?php echo $logsData['csrfField']; ?>
+                    <input type="hidden" name="action" value="<?php echo htmlspecialchars($clearAction, ENT_QUOTES, 'UTF-8'); ?>">
+                    <button type="submit" class="logs-action-btn logs-clear-btn">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                        <span>Clear <?php echo $tab === 'security' ? 'Security' : 'Activity'; ?> Logs</span>
+                    </button>
+                </form>
+            </div>
+        </div>
 
-<div class="admin-card">
+        <!-- Filters -->
+        <form method="GET" class="filter-bar logs-filter-bar">
+            <input type="hidden" name="tab" value="<?php echo htmlspecialchars($tab); ?>">
+            <input type="text" name="user" placeholder="Filter by username/IP" value="<?php echo htmlspecialchars($filterUser); ?>">
+            <input type="text" name="action_type" placeholder="Filter by event/action" value="<?php echo htmlspecialchars($filterAction); ?>">
+            <input type="date" name="date" value="<?php echo htmlspecialchars($filterDate); ?>">
+            <button type="submit" class="btn-primary logs-filter-submit">Filter</button>
+            <a href="admin_logs?tab=<?php echo urlencode($tab); ?>" class="btn-secondary logs-filter-reset">Clear</a>
+        </form>
+    </div>
+
+    <div class="table-responsive">
     <?php if ($tab === 'security'): ?>
     <!-- SECURITY LOGS TABLE -->
     <table class="admin-table">
@@ -117,6 +133,7 @@ $totalPages   = $logsData['totalPages'];
         </tbody>
     </table>
     <?php endif; ?>
+    </div>
 
     <!-- Pagination -->
     <?php if ($totalPages > 1): ?>

@@ -195,6 +195,24 @@
         }
 
         initBroadcastPreview();
+
+        const flash = document.querySelector('.notif-flash');
+        if (flash) {
+            let dismissTimer = null;
+            const dismissFlash = () => {
+                if (flash.classList.contains('is-leaving')) return;
+                flash.classList.add('is-leaving');
+                setTimeout(() => flash.remove(), 260);
+            };
+            const scheduleDismiss = () => {
+                clearTimeout(dismissTimer);
+                dismissTimer = setTimeout(dismissFlash, 4000);
+            };
+            flash.querySelector('.notif-flash-close')?.addEventListener('click', dismissFlash);
+            flash.addEventListener('mouseenter', () => clearTimeout(dismissTimer));
+            flash.addEventListener('mouseleave', scheduleDismiss);
+            scheduleDismiss();
+        }
     });
 
     document.addEventListener('click', function (e) {

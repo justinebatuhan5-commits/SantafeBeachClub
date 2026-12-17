@@ -22,6 +22,10 @@ $csrfToken = $pageData['csrfToken'] ?? '';
                 <h2>Outstanding &amp; Settled Bills</h2>
                 <p class="payments-ledger-subtitle">Verify GCash &amp; gateway references, issue official receipts, or manage refunds</p>
             </div>
+            <a href="../backend/api/availability.php?action=export_report_csv&amp;type=payments" class="payments-inline-export-btn" title="Export Payments CSV">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export CSV</span>
+            </a>
         </div>
 
         <div class="payments-toolbar">

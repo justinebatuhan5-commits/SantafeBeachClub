@@ -1,0 +1,225 @@
+/* Page-specific staff components that predate the shared dashboard layout. */
+html[data-design=modern] body {
+    --sf-soft:color-mix(in srgb,var(--sf-ink) 6%,var(--sf-paper));
+    --sf-active:var(--sf-ink);
+    --sf-on-active:var(--sf-paper);
+    --sf-chart-secondary:#8a8986;
+    --cal-weekend-bg:var(--sf-bg);
+    --cal-today-wash:var(--sf-soft);
+    --cal-today-accent:var(--sf-ink);
+    --cal-grid-line:var(--sf-line);
+    --cal-grid-row-line:var(--sf-line);
+    --cal-surface-warm:var(--sf-bg);
+
+    /* Secondary panels, lists and summaries */
+    & :is(.payments-kpi-card,.summary-card,.broadcast-card,.cal-container,.task-box,
+        .fin-mini-card,.backup-stat,.backup-countdown,.detail-tile,.pricing-breakdown-card,
+        .payment-accordion-item,.secret-link-box,.staff-list-card,.sf-reply-box.is-compact,
+        .rp-dropzone,.gallery-drop-zone,.notif-card-list .notif-item) {
+        color:var(--sf-ink);background:var(--sf-paper)!important;
+        border-color:var(--sf-line)!important;border-radius:20px;box-shadow:var(--sf-shadow);
+        min-width:0;
+    }
+    & :is(.payments-ledger-header,.payments-sticky-head,.broadcast-header,.filter-tabs,.notif-toolbar,
+        .payment-accordion-header,.cal-grid-meta,.gallery-card-footer,.backup-connect-form,.review-header) {
+        background:var(--sf-paper)!important;border-color:var(--sf-line)!important;
+    }
+    & :is(.payments-kpi-label,.payments-kpi-sub,.payments-ledger-subtitle,.summary-label,.notif-feed-subtitle,
+        .payment-secondary,.auto-card-sub,.backup-stat-label,.task-description,.inquiry-meta,.inquiry-message,
+        .settings-card .card-desc,.staff-grid-head,.rp-card-sub,.sf-reply-check,.sf-suggest-label,.sf-bubble-meta) {
+        color:var(--sf-muted);
+    }
+    & :is(.summary-value,.payments-kpi-value,.payment-primary,.payment-guest-name,.notif-title,.broadcast-title,
+        .task-title,.discount-card-title,.backup-section-heading,.inquiry-author,.inquiry-meta a,.action-link,
+        .payment-receipt-link,.sf-bubble-sender,.cal-range-pill svg,.rp-dropzone svg,.cal-group-name) {
+        color:var(--sf-ink);
+    }
+    & :is(.payments-kpi-icon--total,.payment-avatar,.payment-ref-chip,.payments-results-counter,
+        .payment-stay-pill,.reports-active-pill,.rdm-icon-wrap,.rdm-pill,.booking-badge,.admin-avatar,
+        .notif-open-cue,.notif-unread-pill,.broadcast-header-icon,.section-count,.sf-filter-pills,
+        .cal-horizon-switch,.cal-range-pill,.cal-day-month-pill,.conv-turn.user,.sc-logo-ring) {
+        background:var(--sf-soft)!important;color:var(--sf-ink)!important;border-color:var(--sf-line)!important;
+    }
+    & :is(.payment-avatar,.admin-avatar,.broadcast-header-icon,.rdm-icon-wrap) {border-radius:50%}
+    & :is(.gallery-thumb-box,.rp-primary-wrap,.rp-dropzone,.gallery-drop-zone,.rp-dropzone.drag-over,
+        #dropZone.drag-over,.task-box:hover,.notif-card-list .notif-item:hover) {
+        background-color:var(--sf-bg);border-color:var(--sf-line);border-radius:16px;
+    }
+    & :is(.gallery-drop-zone,.rp-dropzone):is(:hover,.drag-over) {
+        outline:2px dashed var(--sf-ink);outline-offset:-4px;
+    }
+    & :is(.pay-status-pill,.notif-filter-pill,.sf-filter-btn,.cal-horizon-btn,.cal-filter-select,
+        .cal-search-input,.payments-status-select,.payments-search-box,.notif-search-input,
+        .payment-action-btn:not(.refund-action,.payment-reject-btn),.payment-btn-print,.payment-btn-resend,.btn-view-profile,.rp-btn-secondary,
+        .staff-edit-email-btn,.btn-action-icon:not(.btn-delete-notif),.sf-suggest-chip,.btn-portal-dismiss,.discount-button.secondary,
+        .backup-card .btn-secondary,.btn-secondary,.checkout-cancel-btn,.notif-test-btn) {
+        background:var(--sf-paper)!important;border:1px solid var(--sf-line)!important;
+        color:var(--sf-ink)!important;border-radius:32px!important;box-shadow:none!important;
+    }
+    & :is(.pay-status-pill,.notif-filter-pill,.sf-filter-btn,.cal-horizon-btn,.filter-preset-btn,
+        .staff-edit-email-btn,.btn-secondary,.sf-suggest-chip,.rp-btn-secondary):hover {
+        background:var(--sf-soft)!important;
+    }
+    & :is(.pay-status-pill.active,.notif-filter-pill.active,.sf-filter-btn.is-active,.cal-horizon-btn.active,
+        .cal-search-btn,.btn-trigger,.btn-view-profile,.rp-btn-primary,.payments-send-btn-confirm,.btn-process,
+        .payment-btn-print,.broadcast-submit,.sc-confirm-btn,.rdm-btn-primary,.sf-btn-send,
+        .discount-button:not(.secondary,.danger,.success),.backup-card .btn-primary,.sessions-header-form button,
+        .settings-card .btn-save,.admin-body .btn-primary,.notif-mark-all-header,.toggle-switch input:checked + .toggle-track) {
+        background:var(--sf-active)!important;color:var(--sf-on-active)!important;
+        border-color:var(--sf-active)!important;border-radius:32px!important;box-shadow:none!important;
+    }
+    & :is(.pay-status-pill,.notif-filter-pill,.filter-tab).active :is(.pill-count,.notif-pill-count,.tab-badge) {
+        background:var(--sf-paper);color:var(--sf-ink);
+    }
+    & .payments-kpi-card.active {
+        background:var(--sf-ink)!important;color:var(--sf-paper)!important;border-color:var(--sf-ink)!important;
+        & :is(.payments-kpi-label,.payments-kpi-sub,.payments-kpi-value) {color:inherit!important}
+    }
+    & .payments-kpi-card:not(.active):hover {border-color:var(--sf-ink)!important}
+    & :is(.cal-kpi-card::after,.ranking-bar-fill,.progress-bar-fill,.stat-bar-fill,.trend-bar-conv,.cal-today-line) {
+        background:var(--sf-ink);
+    }
+    & .cal-day-header.is-today :is(.cal-day-name,.cal-day-num) {color:var(--sf-ink)}
+    & .backup-hero {
+        background:#1c1c1b;color:#fff;border:1px solid #333;border-radius:24px;box-shadow:var(--sf-shadow);
+        & :is(h2,h3,p,.backup-eyebrow,.backup-hero-link) {color:#faf9f6}
+        & .backup-illustration {color:#fff;background:#ffffff12;border-color:#ffffff30}
+    }
+    & .discount-table {overflow-x:auto}
+    & .reception-refund-tools[style] {
+        background:var(--sf-paper)!important;border-color:var(--orange)!important;
+        color:var(--sf-ink);border-radius:18px;overflow-wrap:anywhere;
+        & span {color:var(--sf-muted)}
+    }
+    & .staff-grid-head {background:var(--sf-bg)!important}
+    & .staff-grid-head > * {color:var(--sf-muted)!important}
+    & .payments-ledger-card .reservations-table :is(tr,td) {
+        background:var(--sf-paper)!important;color:var(--sf-ink);
+    }
+    & .payments-ledger-card .reservations-table tr:hover td {background:var(--sf-bg)!important}
+    & .payments-ledger-card .reservations-table td.payment-empty-row {color:var(--sf-muted)}
+    & :is(.kpi-card-title,.kpi-label,.kpi-sub,.kpi-card-info p,.reports-filter-label) {color:var(--sf-muted)!important}
+    & :is(.kpi-card-value,.kpi-value,.fin-mini-card strong) {color:var(--sf-ink)!important}
+    & :is(#exportBookingsCsvLink,#exportPaymentsCsvLink) {
+        color:var(--sf-ink)!important;background:var(--sf-paper)!important;border-color:var(--sf-line)!important;
+    }
+    & :is(.reports-filter-left,.reports-filter-right,.reports-custom-dates) {min-width:0;max-width:100%;flex-wrap:wrap}
+    & .reports-date-input {min-width:0;color-scheme:light}
+    & .reports-custom-dates .filter-apply-btn {border-radius:30px}
+    & .settings-card :is(h3,label),& .log-table td[colspan] {color:var(--sf-ink)!important}
+    & .settings-card :is(input[type=file],input:disabled) {
+        min-width:0;max-width:100%;color:var(--sf-ink)!important;background:var(--sf-bg)!important;
+        border-color:var(--sf-line)!important;color-scheme:inherit;
+    }
+    & .settings-card input::file-selector-button {
+        background:var(--sf-paper);color:var(--sf-ink);border:1px solid var(--sf-line);
+        padding:5px 10px;border-radius:20px;cursor:pointer;
+    }
+    & :is(.guest-stat-icon,.kpi-circle-icon,#badge-total-countries,.profile-initial) {
+        background:var(--sf-soft)!important;color:var(--sf-ink)!important;
+    }
+    & :is(.profile-initial,.guest-stat-icon,.kpi-circle-icon) {border-radius:50%!important}
+    & .settings-card img[alt="Profile Photo"] {border-color:var(--sf-line)!important}
+    & :is(.staff-list-card,.admin-card) .admin-card-header .staff-heading-icon {
+        background:#20201f!important;box-shadow:none!important;
+    }
+    & .log-navigation {flex-wrap:wrap;border-color:var(--sf-line)!important}
+    & .log-navigation a {
+        border-radius:32px!important;border:1px solid var(--sf-line);
+        background:var(--sf-paper)!important;color:var(--sf-ink)!important;
+    }
+    & :is(.log-navigation a[aria-current=page],button[data-action=print-receipt]) {
+        background:var(--sf-ink)!important;color:var(--sf-paper)!important;border-radius:32px!important;
+    }
+    & .trend-bar-msg {background:var(--sf-chart-secondary)}
+    & :is(.auto-card-title,.task-name,.task-title,.auto-card-header h3) {color:var(--sf-ink)}
+    & :is(.task-desc,.task-schedule,.auto-card-sub,.log-table td) {color:var(--sf-muted)}
+    & :is(.gcash-modal,.payments-send-card,.modal-box,.payments-receipt-card) {
+        & :is(h2,h3,label) {color:var(--sf-ink)!important}
+        & :is(select,textarea,input:not([type=checkbox],[type=radio],[type=hidden],[type=submit])) {
+            background-color:var(--sf-bg)!important;color:var(--sf-ink)!important;
+            border-color:var(--sf-line)!important;border-radius:12px!important;
+        }
+        & button[data-action^=close-] {color:var(--sf-muted)!important}
+    }
+    & .walkin-details {background:var(--sf-bg)!important;border-color:var(--sf-line)!important}
+    & .walkin-details strong {color:var(--sf-ink)!important}
+    & .sf-management .admin-table td {color:var(--sf-ink)}
+    & .sf-management .admin-body .ai-panel .admin-card {overflow-wrap:anywhere}
+    & .sf-management .table-responsive table:has(td[colspan]):not(:has(tbody td:nth-child(2))) {
+        width:100%!important;min-width:0!important;
+        & td {color:var(--sf-muted);white-space:normal}
+    }
+    & .backup-illustration svg {filter:grayscale(1)}
+    & .discount-table th {background:var(--sf-bg);color:var(--sf-muted)}
+    & :is(.discount-table td,.discount-table th,.payments-toolbar,.cal-grid) {border-color:var(--sf-line)}
+    & :is(.payments-modal-sheet,.gcash-modal,.rdm-card,.ocm-card,.modal-box,.checkout-confirm-card,
+        .overdue-modal-card,.cal-detail-panel,.header-user-dropdown,.header-notif-dropdown,#globalNotifDetailModal > div) {
+        border-radius:22px!important;background:var(--sf-paper)!important;color:var(--sf-ink);
+        border-color:var(--sf-line)!important;box-shadow:0 16px 48px #0002;
+    }
+    & :is(.rdm-header,.rdm-summary-strip,.rdm-footer,.modal-header,.modal-footer,.notif-dropdown-header,
+        .notif-dropdown-footer,.header-user-dropdown a:hover,.header-notif-dropdown .notif-item:hover) {
+        background:var(--sf-bg)!important;border-color:var(--sf-line)!important;
+    }
+    & :is(.rdm-header h2,.rdm-header h3,.rdm-eyebrow,.rdm-summary-value,.header-user-dropdown a:not(.danger),
+        .notif-item-title,.notif-dropdown-title) {color:var(--sf-ink)}
+    & :is(.rdm-header p,.rdm-summary-label,.notif-item-msg,.notif-item-time) {color:var(--sf-muted)}
+    & .header-user-dropdown {overflow:auto;max-height:70dvh}
+    & :is(.header-icon-btn,.header-user-trigger,.badge,.btn-receipt,.btn-action-icon,.sf-btn-send-resolve) {border-radius:32px}
+
+    /* Reuse the Live Support conversation treatment on web inquiries and AI handoffs. */
+    & .sf-management:not(.sf-live-support) {
+        & .sf-thread-wrap {background:var(--sf-bg);border-radius:18px}
+        & :is(.sf-bubble,.conv-turn) {overflow-wrap:anywhere;border-radius:17px;box-shadow:none}
+        & :is(.sf-thread-item.is-staff .sf-bubble,.conv-turn.staff) {
+            background:#20201f;color:white;border:1px solid #41413e;border-bottom-right-radius:5px;
+        }
+        & :is(.sf-thread-item.is-guest .sf-bubble,.conv-turn.model,.sf-reply-composer) {
+            background:var(--sf-paper);border:1px solid var(--sf-line);color:var(--sf-ink);
+        }
+        & .sf-reply-textarea {background:var(--sf-bg);color:var(--sf-ink);border-color:var(--sf-line)}
+        & .sf-reply-check input {accent-color:var(--sf-ink)}
+        & .sf-reply-buttons {flex-wrap:wrap}
+        & .inquiry-card.unread {border-inline-start:4px solid var(--sf-ink)!important}
+    }
+    & :is(.btn-primary,.btn-trigger,.sf-btn-send,.rp-btn-primary,.cal-search-btn,.payments-send-btn-confirm):enabled:hover {
+        opacity:.86;
+    }
+    & :is(.sf-bar,.sf-dashboard,.sf-management) :is(button,a,summary):focus-visible {
+        outline:2px solid var(--sf-ink);outline-offset:3px;
+    }
+    & .sf-dashboard .room-block:focus-visible {outline-color:white}
+    & :is(.admin-body,.modal-box,.gcash-modal) :is(input,textarea,select):focus-visible {
+        outline:2px solid var(--sf-ink);outline-offset:2px;
+    }
+    @media(max-width:700px) {
+        & .sf-management .table-responsive table:has(td[colspan]):not(:has(tbody td:nth-child(2))) thead {display:none}
+        & .settings-card form:has(input[type=file]) > div {flex-wrap:wrap}
+        & .settings-card input[type=file] {flex-basis:160px!important}
+        & .ai-panel .admin-form-row {grid-template-columns:minmax(0,1fr)!important}
+        & .reports-filter-right {width:100%}
+        & .reports-custom-dates {
+            display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+            & input {width:100%;padding-inline:6px}
+            & button {grid-column:1/-1}
+        }
+        & .payments-sticky-head {margin:-16px -16px 0;padding:16px}
+        & :is(.payments-toolbar,.payments-toolbar-main,.payments-toolbar-controls,.sf-reply-controls,.cal-toolbar,.backup-connect-form) {
+            flex-wrap:wrap;min-width:0;
+        }
+        & :is(.payment-guest-meta,.notif-search-box,.payments-search-box,.notif-toolbar,.sf-reply-textarea) {
+            min-width:0;max-width:100%;
+        }
+        & :is(.backup-card,.task-box,.discount-card,.broadcast-card) {padding:16px}
+        & .backup-card {overflow-x:auto}
+    }
+}
+html[data-design=modern][data-theme=dark] body {
+    & :is(.reports-date-input,.cal-filter-select,.cal-search-input,input[type=date]) {color-scheme:dark}
+    & .sf-management :is(.payment-method-select,.payments-status-select,.payments-modal-select) {
+        background-color:var(--sf-bg)!important;color:var(--sf-ink)!important;border-color:var(--sf-line);
+    }
+    & .sf-management :is(.payment-guest-name,.payment-primary,.payment-guest-meta,.payment-inv-line) {color:var(--sf-ink)}
+    & .sf-management :is(.payment-secondary,.payment-guest-email) {color:var(--sf-muted)}
+}

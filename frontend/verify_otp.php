@@ -29,6 +29,7 @@ $portalBodyClass = (($loginSource ?? 'staff') === 'admin') ? 'portal-admin' : 'p
     <link rel="stylesheet" href="assets/css/pages/verify-otp.css?v=<?php echo filemtime(__DIR__ . '/assets/css/pages/verify-otp.css'); ?>">
     <script src="assets/js/security.js" defer></script>
 <?php require __DIR__ . '/partials/_responsive.php'; ?>
+<?php require __DIR__ . '/partials/_staff_access_design.php'; ?>
 </head>
 <body class="<?php echo $portalBodyClass; ?>">
 <?php require __DIR__ . '/views/auth/_verify_otp.php'; ?>

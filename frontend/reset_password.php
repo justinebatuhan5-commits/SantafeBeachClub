@@ -25,6 +25,7 @@ extract(sfbc_handle_reset_password_page($conn), EXTR_SKIP);
     <link rel="stylesheet" href="assets/css/pages/auth-recovery.css?v=<?php echo filemtime(__DIR__ . '/assets/css/pages/auth-recovery.css'); ?>">
     <script src="assets/js/security.js" defer></script>
 <?php require __DIR__ . '/partials/_responsive.php'; ?>
+<?php require __DIR__ . '/partials/_staff_access_design.php'; ?>
 </head>
 <body>
 <?php require __DIR__ . '/views/auth/_reset_password.php'; ?>

@@ -5,11 +5,7 @@
 
 <!-- ═══ GLOBAL DATE RANGE FILTER BAR ═══ -->
 <div class="reports-filter-bar" id="reportsDateFilterBar">
-    <div class="reports-filter-left">
-        <span class="reports-filter-label">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            Reporting Window:
-        </span>
+    <div class="reports-bar-top">
         <div class="reports-preset-group" role="group" aria-label="Date range presets">
             <button type="button" class="filter-preset-btn active" data-range-preset="all">All Time</button>
             <button type="button" class="filter-preset-btn" data-range-preset="7d">Last 7 Days</button>
@@ -17,15 +13,40 @@
             <button type="button" class="filter-preset-btn" data-range-preset="month">This Month</button>
             <button type="button" class="filter-preset-btn" data-range-preset="90d">Last 90 Days</button>
         </div>
-    </div>
-    <div class="reports-filter-right">
-        <div class="reports-custom-dates">
-            <input type="date" id="reportStartDate" class="reports-date-input" aria-label="Start date">
-            <span class="reports-date-sep">to</span>
-            <input type="date" id="reportEndDate" class="reports-date-input" aria-label="End date">
-            <button type="button" id="applyCustomDateBtn" class="filter-apply-btn">Apply</button>
+
+        <div class="report-export-actions">
+            <a id="exportBookingsCsvLink" href="../backend/api/availability.php?action=export_report_csv&amp;type=bookings" class="reports-export-btn" title="Export Bookings CSV">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Bookings CSV</span>
+            </a>
+            <a id="exportPaymentsCsvLink" href="../backend/api/availability.php?action=export_report_csv&amp;type=payments" class="reports-export-btn" title="Export Payments CSV">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Payments CSV</span>
+            </a>
+            <button type="button" class="btn-primary reports-print-btn" data-action="print-report">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Print</span>
+            </button>
         </div>
-        <span class="reports-active-pill" id="activeRangeLabel">Showing: All Time</span>
+    </div>
+
+    <div class="reports-bar-bottom">
+        <div class="reports-filter-left">
+            <span class="reports-filter-label">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Reporting Window
+            </span>
+            <span class="reports-active-pill" id="activeRangeLabel">Showing: All Time</span>
+        </div>
+
+        <div class="reports-filter-right">
+            <div class="reports-custom-dates">
+                <input type="date" id="reportStartDate" class="reports-date-input" aria-label="Start date">
+                <span class="reports-date-sep">to</span>
+                <input type="date" id="reportEndDate" class="reports-date-input" aria-label="End date">
+                <button type="button" id="applyCustomDateBtn" class="filter-apply-btn">Apply</button>
+            </div>
+        </div>
     </div>
 </div>
 

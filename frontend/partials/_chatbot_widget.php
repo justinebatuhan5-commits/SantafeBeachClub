@@ -58,11 +58,10 @@ $sfbc_widget_cfg = [
             <div class="sfbc-header-brand">
                 <div class="sfbc-header-logo-ring">
                     <img src="<?php echo htmlspecialchars($sfbc_logo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Santa Fe Beach Club" class="sfbc-header-logo-img" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='frontend/assets/logo.jpg';}">
-                    <span class="sfbc-header-online-dot" aria-hidden="true"></span>
                 </div>
                 <div style="min-width:0;">
                     <strong class="sfbc-header-title">Santa Fe AI Concierge</strong>
-                    <span id="sfbcHeaderSubtitle" class="sfbc-header-subtitle">24/7 Resort Concierge</span>
+                    <span id="sfbcHeaderSubtitle" class="sfbc-header-subtitle">Resort Concierge</span>
                 </div>
             </div>
             <div class="sfbc-header-controls">

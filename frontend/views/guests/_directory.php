@@ -53,15 +53,25 @@
     </div>
 
     <!-- Guest Directory Card -->
-    <div class="card" style="padding:0; overflow:hidden;">
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:20px 24px 16px;">
-            <div>
-                <h2 style="font-size:17px; font-weight:800; color:var(--text-main); margin:0; font-family:var(--font-heading);">Guest Directory</h2>
-                <p style="font-size:13px; color:var(--text-muted); margin-top:3px;">
-                    <span id="visibleCount"><?php echo (int)$guestsData['totalGuests']; ?></span> guest<?php echo $guestsData['totalGuests'] !== 1 ? 's' : ''; ?> total
-                </p>
+    <div class="card guest-directory-card" style="padding:0; overflow:hidden;">
+        <div class="guest-directory-head">
+            <div class="guest-dir-top-row">
+                <div>
+                    <h2 style="font-size:18px; font-weight:700; color:var(--text-main); margin:0; font-family:var(--font-heading);">Guest Directory</h2>
+                    <p style="font-size:13px; color:var(--text-muted); margin:3px 0 0;">
+                        <span id="visibleCount"><?php echo (int)$guestsData['totalGuests']; ?></span> guest<?php echo $guestsData['totalGuests'] !== 1 ? 's' : ''; ?> total
+                    </p>
+                </div>
+                <button type="button" id="exportCsvBtn" class="btn-export">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Export CSV
+                </button>
             </div>
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div class="guest-dir-toolbar">
+                <div class="search-wrapper guest-search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" placeholder="Search by name or email..." class="search-input" id="guestSearch">
+                </div>
                 <div class="filter-tabs">
                     <button type="button" class="filter-tab active" data-filter="all">All</button>
                     <button type="button" class="filter-tab" data-filter="VIP Member">VIP</button>
@@ -69,14 +79,10 @@
                     <button type="button" class="filter-tab" data-filter="Corporate">Corporate</button>
                     <button type="button" class="filter-tab" data-filter="First Visit">First Visit</button>
                 </div>
-                <button type="button" id="exportCsvBtn" class="btn-export">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Export CSV
-                </button>
             </div>
         </div>
 
-        <div style="overflow-x:auto; padding: 0 8px 16px;">
+        <div class="table-responsive" style="overflow-x:auto; padding: 0 8px 16px;">
             <table class="guests-table" id="guestTable">
                 <thead>
                     <tr>

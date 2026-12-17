@@ -4,7 +4,7 @@
  * Plays Gemini Live API 24kHz mono 16-bit PCM directly on the browser's
  * real-time audio rendering thread with:
  *  - Smooth linear-interpolation resampling (24kHz -> hardware native sampleRate)
- *  - Adaptive 140ms jitter buffer to eliminate Wi-Fi/WebSocket choppiness & stuttering
+ *  - 240ms startup buffer with additional headroom after a streaming gap
  *  - Seamless cross-chunk interpolation & micro-fades (zero clicks or pops)
  *  - Instant <1ms buffer clear on barge-in interruption
  */
@@ -14,7 +14,9 @@ class SfbcPcmPlaybackProcessor extends AudioWorkletProcessor {
         const opts = (options && options.processorOptions) || {};
         this.inputRate = Number(opts.inputSampleRate) || 24000;
         this.step = this.inputRate / sampleRate; // e.g. 24000 / 48000 = 0.5
-        this.prebufferSamples = Math.round(this.inputRate * (Number(opts.prebufferSeconds) || 0.14));
+        this.startupSamples = Math.round(this.inputRate * (Number(opts.prebufferSeconds) || 0.24));
+        this.prebufferSamples = this.startupSamples;
+        this.waitedFrames = 0;
 
         this.queue = [];
         this.headChunk = null;
@@ -43,9 +45,12 @@ class SfbcPcmPlaybackProcessor extends AudioWorkletProcessor {
                     this.headPos = 0;
                 }
             } else if (msg.type === 'flush') {
+                this.prebufferSamples = this.startupSamples;
                 // Model finished turn: play any remaining short tail even if below prebuffer threshold
                 this.flushing = true;
             } else if (msg.type === 'clear') {
+                this.waitedFrames = 0;
+                this.prebufferSamples = this.startupSamples;
                 this.queue.length = 0;
                 this.headChunk = null;
                 this.headPos = 0;
@@ -96,11 +101,17 @@ class SfbcPcmPlaybackProcessor extends AudioWorkletProcessor {
 
         // Wait until jitter cushion fills (or flush arrives for short replies)
         if (!this.isPlaying) {
-            if (this.queuedSamples >= this.prebufferSamples || (this.flushing && this.queuedSamples > 0)) {
+            // A single large packet can meet the sample threshold immediately,
+            // leaving no time cushion if the next packet arrives late.
+            const ready = this.queuedSamples >= this.prebufferSamples &&
+                (this.queue.length > 0 || this.waitedFrames * this.step >= this.prebufferSamples);
+            if (ready || (this.flushing && this.queuedSamples > 0)) {
+                this.waitedFrames = 0;
                 this.isPlaying = true;
                 this.fadeSamplesRemaining = this.fadeTotalSamples;
                 this.port.postMessage({ type: 'playing' });
             } else {
+                if (this.queuedSamples > 0) this.waitedFrames += outLen;
                 // Smoothly decay any residual lastSample to zero (anti-click on clear/idle)
                 for (let i = 0; i < outLen; i++) {
                     this.lastSample *= 0.85;
@@ -164,8 +175,8 @@ class SfbcPcmPlaybackProcessor extends AudioWorkletProcessor {
                 this.flushing = false;
                 this.port.postMessage({ type: 'drained' });
             } else {
-                // Mid-turn network jitter underrun: briefly re-buffer slightly (~80ms) before resuming
-                this.prebufferSamples = Math.round(this.inputRate * 0.14);
+                // Hold an extra 80ms for the remainder of this turn.
+                this.prebufferSamples = this.startupSamples + Math.round(this.inputRate * 0.08);
                 this.port.postMessage({ type: 'underrun' });
             }
         }

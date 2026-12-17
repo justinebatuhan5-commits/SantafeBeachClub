@@ -34,8 +34,8 @@
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <h3 style="font-size:15px; font-weight:700; margin:0;">7-Day Conversation &amp; Message Activity</h3>
                         <span style="font-size:11.5px; color:var(--text-muted);">
-                            <span style="display:inline-block;width:10px;height:10px;background:#84563C;border-radius:2px;margin-right:4px;"></span>Sessions
-                            <span style="display:inline-block;width:10px;height:10px;background:#D4A373;border-radius:2px;margin:0 4px 0 10px;"></span>Messages
+                            <span style="display:inline-block;width:10px;height:10px;background:var(--sf-ink,#84563C);border-radius:2px;margin-right:4px;"></span>Sessions
+                            <span style="display:inline-block;width:10px;height:10px;background:var(--sf-chart-secondary,#D4A373);border-radius:2px;margin:0 4px 0 10px;"></span>Messages
                         </span>
                     </div>
                     <?php

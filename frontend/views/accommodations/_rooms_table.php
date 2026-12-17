@@ -15,6 +15,7 @@ $errorCode   = $roomsData['errorCode'];
     <?php elseif ($errorCode === 'not_found'): ?>
         <div class="alert alert-error">The selected room no longer exists.</div>
     <?php endif; ?>
+    <div class="table-responsive">
     <table class="admin-table">
         <thead>
             <tr>
@@ -34,7 +35,7 @@ $errorCode   = $roomsData['errorCode'];
                 $statusLabel = sf_room_status_label($status);
                 $isOccupied  = !empty($room['is_occupied']);
             ?>
-            <tr>
+            <tr id="room-<?php echo htmlspecialchars($room['room_number']); ?>">
                 <td class="room-number-cell"><?php echo htmlspecialchars($room['room_number']); ?></td>
                 <td><?php echo htmlspecialchars($room['name']); ?></td>
                 <td class="room-type-cell"><?php echo htmlspecialchars($room['type']); ?></td>
@@ -73,4 +74,5 @@ $errorCode   = $roomsData['errorCode'];
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 </div>

@@ -3,6 +3,7 @@
     const csrfToken = config.csrfToken || '';
     const overdueGuestNames = Array.isArray(config.overdueGuestNames) ? config.overdueGuestNames : [];
 
+    let lastRoomTrigger;
     function openRoomDetailModal(room) {
         const modal = document.getElementById('roomDetailModal');
         if (!modal || !room) return;
@@ -70,11 +71,15 @@
         }
 
         modal.classList.add('open');
+        modal.querySelector('[data-action="close-room-detail"]').focus();
     }
 
     function closeRoomDetailModal() {
         const modal = document.getElementById('roomDetailModal');
-        if (modal) modal.classList.remove('open');
+        if (!modal?.classList.contains('open')) return;
+        modal.classList.remove('open');
+        lastRoomTrigger?.focus();
+        lastRoomTrigger = null;
     }
 
     function setStayDuration(nights) {
@@ -177,7 +182,8 @@
     function filterArrivalsTable() {
         const query = (document.getElementById('dashboardSearch')?.value || '').toLowerCase().trim();
         const selectedType = document.getElementById('arrivalTypeFilter')?.value || '';
-        const rows = document.querySelectorAll('#arrivalsTable tbody tr');
+        const rows = document.querySelectorAll('#arrivalsTable tbody tr[data-search-text]');
+        let matches = 0;
 
         rows.forEach(row => {
             const searchText = row.getAttribute('data-search-text') || '';
@@ -186,12 +192,16 @@
             const matchesQuery = !query || searchText.includes(query);
 
             row.style.display = (matchesQuery && matchesType) ? '' : 'none';
+            if (matchesQuery && matchesType) matches++;
         });
+        const empty = document.getElementById('noMatchingArrivals');
+        if (empty) empty.hidden = matches > 0;
     }
 
     document.addEventListener('click', function (e) {
         const overlay = e.target.closest('.modal-overlay');
         if (overlay && e.target === overlay) {
+            if (overlay.id === 'roomDetailModal') return closeRoomDetailModal();
             overlay.classList.remove('open');
             return;
         }
@@ -200,6 +210,7 @@
         if (roomTrigger) {
             try {
                 const room = JSON.parse(roomTrigger.getAttribute('data-room') || '{}');
+                lastRoomTrigger = roomTrigger;
                 openRoomDetailModal(room);
             } catch (err) {
                 console.error('Failed to parse room details:', err);

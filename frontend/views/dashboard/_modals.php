@@ -3,7 +3,7 @@ require_once __DIR__ . '/../../../backend/helpers/country_codes.php';
 $walkinCountries = array_keys(sf_get_country_calling_codes());
 ?>
 <!-- MODAL 1: INTERACTIVE ROOM QUICK-DETAIL -->
-<div class="modal-overlay" id="roomDetailModal">
+<div class="modal-overlay" id="roomDetailModal" role="dialog" aria-labelledby="rm-modal-title">
     <div class="room-detail-modal-box">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
             <div>

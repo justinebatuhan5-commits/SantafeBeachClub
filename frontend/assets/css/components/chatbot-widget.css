@@ -170,17 +170,6 @@
     background: #C89B6E !important;
     display: block !important;
 }
-.sfbc-header-online-dot {
-    position: absolute !important;
-    bottom: 0 !important;
-    right: 0 !important;
-    width: 11px !important;
-    height: 11px !important;
-    border-radius: 50% !important;
-    background: #22C55E !important;
-    border: 2px solid #5C3824 !important;
-    box-shadow: 0 0 6px rgba(34, 197, 94, 0.75) !important;
-}
 .sfbc-header-controls {
     display: flex !important;
     align-items: center !important;

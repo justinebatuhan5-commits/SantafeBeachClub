@@ -15,6 +15,7 @@ extract(sfbc_handle_admin_reauth_page($conn), EXTR_SKIP);
     <title>Confirm Administrator Password</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/pages/admin-reauth.css?v=<?php echo filemtime(__DIR__ . '/assets/css/pages/admin-reauth.css'); ?>">
+<?php require __DIR__ . '/partials/_staff_access_design.php'; ?>
 </head>
 <body>
 <?php require __DIR__ . '/views/auth/_admin_reauth.php'; ?>

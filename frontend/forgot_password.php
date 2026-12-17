@@ -26,6 +26,7 @@ extract(sfbc_handle_forgot_password_page($conn), EXTR_SKIP);
     <script src="assets/js/security.js" defer></script>
     <script src="https://www.google.com/recaptcha/api.js?render=<?php echo rawurlencode(RECAPTCHA_SITE_KEY); ?>" async defer></script>
 <?php require __DIR__ . '/partials/_responsive.php'; ?>
+<?php require __DIR__ . '/partials/_staff_access_design.php'; ?>
 </head>
 <body class="recovery-forgot">
 <?php require __DIR__ . '/views/auth/_forgot_password.php'; ?>

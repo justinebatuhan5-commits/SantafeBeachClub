@@ -29,6 +29,68 @@
     max-width: 100%;
 }
 
+/* Modern mode: omit the redundant page header and lock outer viewport so only payment rows scroll */
+html[data-design="modern"] body.payments-page .sf-management > header.page-header[data-role] {
+    display: none !important;
+}
+html[data-design="modern"] body.payments-page .sf-management {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+html[data-design="modern"] body.payments-page .sf-management .sf-bar {
+    flex: 0 0 auto;
+}
+html[data-design="modern"] body.payments-page .sf-management .admin-body {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding-top: 20px !important;
+    padding-bottom: 20px !important;
+    overflow: hidden !important;
+}
+html[data-design="modern"] body.payments-page .sf-management .payments-kpi-strip,
+html[data-design="modern"] body.payments-page .sf-management .alert-success {
+    flex: 0 0 auto;
+}
+@media (max-width: 900px) {
+    html[data-design="modern"] body.payments-page .sf-management {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    html[data-design="modern"] body.payments-page .sf-management .admin-body {
+        flex: 1 1 auto !important;
+        overflow: visible !important;
+    }
+}
+.payments-inline-export-btn {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--sf-line, var(--border));
+    background: var(--sf-bg, #ECFDF5);
+    color: var(--sf-ink, #059669);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+html[data-design="modern"] .payments-inline-export-btn {
+    display: inline-flex;
+}
+.payments-inline-export-btn:hover {
+    opacity: 0.85;
+}
+
 /* ── Executive Billing KPI Strip ── */
 .payments-page .admin-body {
     padding-top: 20px;
@@ -188,27 +250,55 @@
 
 /* ── Ledger Card & Toolbar ── */
 .payments-ledger-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
     border-radius: 18px;
     border: 1px solid #e8e0da;
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
-    padding: 22px 24px;
-    overflow: visible;
+    padding: 22px 24px 14px;
+    overflow: hidden !important;
     min-width: 0;
 }
 
-/* Keep the title & toolbar fixed in place; only the table scrolls horizontally. */
+html[data-design="classic"] .payments-ledger-card {
+    height: calc(100dvh - 210px);
+}
+
+/* Keep the title & toolbar fixed in place; only the table body area scrolls. */
 .payments-page .card.payments-ledger-card:has(table) {
-    overflow: visible;
+    overflow: hidden !important;
 }
 
 .payments-ledger-card .table-responsive {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-x: auto;
-    overflow-y: visible;
-    overscroll-behavior-x: contain;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border, #CBD5E1) transparent;
+}
+
+.payments-ledger-card .table-responsive::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.payments-ledger-card .table-responsive::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.payments-ledger-card .table-responsive::-webkit-scrollbar-thumb {
+    background: var(--border, #CBD5E1);
+    border-radius: 999px;
 }
 
 /* Ledger title + filter toolbar */
 .payments-sticky-head {
+    flex: 0 0 auto;
     position: relative;
     z-index: 30;
     background: var(--card-bg, #ffffff);
@@ -218,17 +308,25 @@
 }
 
 .payments-sticky-head.is-stuck {
-    border-radius: 0;
     box-shadow: 0 10px 16px -14px rgba(15, 23, 42, 0.25);
 }
 
-@media (min-width: 1280px) {
-    .payments-ledger-card .table-responsive {
-        overflow: visible;
-    }
+.payments-ledger-card .reservations-table {
+    margin-top: -10px;
+}
 
-    .payments-ledger-card .reservations-table thead th {
-        background: var(--card-bg, #ffffff);
+.payments-ledger-card .reservations-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--sf-paper, var(--card-bg, #ffffff)) !important;
+    box-shadow: 0 1px 0 var(--sf-line, #e8e0da);
+}
+
+@media (max-width: 900px) {
+    .payments-ledger-card {
+        height: min(72dvh, 640px);
+        flex: 0 0 auto;
     }
 }
 

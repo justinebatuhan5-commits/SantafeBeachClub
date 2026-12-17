@@ -110,6 +110,7 @@
             // Web Audio API (24kHz Gapless Ring-Buffered Playback)
             this.playbackCtx = null;
             this.playbackGain = null;
+            this.playbackTone = null;
             this.playbackAnalyser = null;
             this.playbackWorklet = null;
             this.isWorkletPlaying = false;
@@ -178,12 +179,15 @@
                 this.orb = new window.SfbcVoiceOrb(this.els.orbCanvas, this.els.waveBars);
             }
 
-            // Restore persisted language choice
+            // The legacy key also contained guesses from text chat. Only restore explicit choices.
             try {
-                const savedLang = sessionStorage.getItem('sfbc_voice_lang');
+                const savedLang = sessionStorage.getItem('sfbc_voice_language_choice');
                 if (savedLang !== null && this.els.langSelect) {
-                    this.selectedLanguage = savedLang;
                     this.els.langSelect.value = savedLang;
+                    this.selectedLanguage = this.els.langSelect.value;
+                    if (typeof window.sfbcSyncLanguageFromVoice === 'function') {
+                        window.sfbcSyncLanguageFromVoice(this.selectedLanguage);
+                    }
                 }
             } catch (e) {}
 
@@ -461,7 +465,7 @@
         setLanguage(lang, fromVoiceUi = false) {
             const clean = String(lang || '');
             this.selectedLanguage = clean;
-            try { sessionStorage.setItem('sfbc_voice_lang', clean); } catch (e) {}
+            try { sessionStorage.setItem('sfbc_voice_language_choice', clean); } catch (e) {}
 
             if (this.els.langSelect && this.els.langSelect.value !== clean) {
                 this.els.langSelect.value = clean;
@@ -554,6 +558,8 @@
 
             try {
                 this.ws = new WebSocket(wsUrl);
+                // Decode binary frames synchronously so a later frame cannot overtake audio.
+                this.ws.binaryType = 'arraybuffer';
             } catch (err) {
                 this._clearSetupTimeout();
                 this._cleanupAudioOnly();
@@ -572,13 +578,11 @@
                 });
             };
 
-            this.ws.onmessage = async (event) => {
+            this.ws.onmessage = (event) => {
                 try {
                     let text;
                     if (typeof event.data === 'string') {
                         text = event.data;
-                    } else if (event.data instanceof Blob) {
-                        text = await event.data.text();
                     } else if (event.data instanceof ArrayBuffer) {
                         text = new TextDecoder('utf-8').decode(event.data);
                     } else {
@@ -914,9 +918,14 @@
                 this.captureScriptNode.connect(this.captureSilentGain);
             }
 
-            // Playback pipeline (native hardware sampleRate + ring-buffered 24kHz AudioWorklet)
+            // Keep PCM at its source rate and let the browser resample the
+            // continuous output, avoiding linear interpolation on speech.
             if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
-                this.playbackCtx = new AudioCtx();
+                try {
+                    this.playbackCtx = new AudioCtx({ sampleRate: 24000, latencyHint: 'playback' });
+                } catch (error) {
+                    this.playbackCtx = new AudioCtx();
+                }
             }
             if (this.playbackCtx.state === 'suspended' && !this.isPlaybackPaused) {
                 await this.playbackCtx.resume();
@@ -928,7 +937,15 @@
                 this.playbackAnalyser.fftSize = 256;
                 this.playbackAnalyser.smoothingTimeConstant = 0.68;
 
-                this.playbackGain.connect(this.playbackAnalyser);
+                // Gently soften the upper midrange on both playback paths.
+                // Keep the microphone and the high-frequency consonants intact.
+                this.playbackTone = this.playbackCtx.createBiquadFilter();
+                this.playbackTone.type = 'peaking';
+                this.playbackTone.frequency.value = 2100;
+                this.playbackTone.Q.value = 1.4;
+                this.playbackTone.gain.value = -2;
+                this.playbackGain.connect(this.playbackTone);
+                this.playbackTone.connect(this.playbackAnalyser);
                 this.playbackAnalyser.connect(this.playbackCtx.destination);
                 this._applySpeakerGain();
             }
@@ -940,7 +957,6 @@
                         outputChannelCount: [1],
                         processorOptions: {
                             inputSampleRate: 24000,
-                            prebufferSeconds: 0.14,
                         },
                     });
                     this.playbackWorklet.port.onmessage = (e) => {
@@ -1161,7 +1177,7 @@
                 return;
             }
 
-            // Fallback path: jitter-buffered AudioBufferSourceNode (140ms lead-in cushion)
+            // Fallback path: keep adjacent buffers contiguous while audio is queued.
             const float32 = new Float32Array(int16.length);
             for (let i = 0; i < int16.length; i++) {
                 float32[i] = int16[i] / 32768;
@@ -1175,8 +1191,8 @@
             src.connect(this.playbackGain);
 
             const now = this.playbackCtx.currentTime;
-            if (this.nextPlayTime < now + 0.025) {
-                this.nextPlayTime = now + 0.14;
+            if (this.nextPlayTime <= now) {
+                this.nextPlayTime = now + 0.24;
             }
 
             src.start(this.nextPlayTime);
@@ -1515,6 +1531,10 @@
             if (this.playbackGain) {
                 try { this.playbackGain.disconnect(); } catch (e) {}
                 this.playbackGain = null;
+            }
+            if (this.playbackTone) {
+                this.playbackTone.disconnect();
+                this.playbackTone = null;
             }
             if (this.playbackAnalyser) {
                 try { this.playbackAnalyser.disconnect(); } catch (e) {}

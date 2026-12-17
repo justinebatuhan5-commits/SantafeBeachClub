@@ -4,9 +4,13 @@
 
     // --- Search Filter ---
     function filterCheckinTable() {
-        const q = (document.getElementById('reservationSearch')?.value || '').toLowerCase();
+        const raw = (document.getElementById('reservationSearch')?.value || '').trim().toLowerCase();
+        const refMatch = raw.match(/^ref-0*(\d+)$/);
+        const alt = refMatch ? '#' + refMatch[1] : '';
         document.querySelectorAll('.reservations-table tbody tr').forEach(row => {
-            row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+            const text = row.innerText.toLowerCase();
+            const matched = !raw || text.includes(raw) || (alt && text.includes(alt));
+            row.style.display = matched ? '' : 'none';
         });
     }
     window.filterCheckinTable = filterCheckinTable;
@@ -14,6 +18,11 @@
     const searchInput = document.getElementById('reservationSearch');
     if (searchInput) {
         searchInput.addEventListener('input', filterCheckinTable);
+        const initialQuery = new URLSearchParams(window.location.search).get('search');
+        if (initialQuery) {
+            searchInput.value = initialQuery;
+            filterCheckinTable();
+        }
     }
 
     // --- Walk-in Modal Logic ---

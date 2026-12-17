@@ -103,3 +103,10 @@
 .room-action-form {
     margin: 0;
 }
+
+tr[id^="room-"]:target {
+    scroll-margin-top: 96px;
+    background: color-mix(in srgb, var(--primary, #84563C) 10%, transparent) !important;
+    outline: 2px solid var(--primary, #84563C);
+    outline-offset: -2px;
+}

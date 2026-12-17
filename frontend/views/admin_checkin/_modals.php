@@ -49,7 +49,7 @@ $walkinCountries = array_keys(sf_get_country_calling_codes());
                 </div>
 
                 <!-- Stay Details -->
-                <div style="background:#F9FAFB; border:1px solid #E5E7EB; border-radius:10px; padding:14px; margin-bottom:16px;">
+                <div class="walkin-details" style="background:#F9FAFB; border:1px solid #E5E7EB; border-radius:10px; padding:14px; margin-bottom:16px;">
                     <div style="margin-bottom:12px;">
                         <label style="display:block; font-size:11px; font-weight:700; color:#374151; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">Select Available Room *</label>
                         <select name="room_id" id="walkinRoomSelect" required style="width:100%; padding:10px 12px; border:1.5px solid #D1D5DB; border-radius:8px; font-size:14px; font-weight:600; background:#fff;">
