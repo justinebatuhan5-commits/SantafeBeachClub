@@ -418,30 +418,39 @@ if (!function_exists('sf_reply_ui_render_panel')) {
             </div>
 
             <div class="sf-reply-composer">
-                <div class="sf-suggest-bar" data-suggest-bar hidden>
-                    <span class="sf-suggest-label">Suggested Reply:</span>
-                    <div class="sf-suggest-chips" data-suggest-chips>
-                        <?php foreach ($suggestions as $sug): ?>
-                            <button type="button"
-                                    class="sf-suggest-chip"
-                                    data-suggest-reply="<?php echo htmlspecialchars($sug['text'], ENT_QUOTES, 'UTF-8'); ?>"
-                                    title="<?php echo htmlspecialchars($sug['text'], ENT_QUOTES, 'UTF-8'); ?>">
-                                <?php echo htmlspecialchars($sug['label'], ENT_QUOTES, 'UTF-8'); ?>
-                            </button>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-
                 <div class="sf-reply-dock">
-                    <textarea class="sf-reply-textarea"
-                              data-reply-input
-                              rows="1"
-                              maxlength="2000"
-                              placeholder="<?php echo $hasChat
-                                  ? 'Reply to guest (Enter to send, Shift+Enter for new line)...'
-                                  : 'Write your reply to send directly via SMTP email...'; ?>"></textarea>
+                    <div class="sf-suggest-bar" data-suggest-bar hidden>
+                        <div class="sf-suggest-chips" data-suggest-chips>
+                            <?php foreach ($suggestions as $sug): ?>
+                                <button type="button"
+                                        class="sf-suggest-chip"
+                                        data-suggest-reply="<?php echo htmlspecialchars($sug['text'], ENT_QUOTES, 'UTF-8'); ?>"
+                                        title="<?php echo htmlspecialchars($sug['text'], ENT_QUOTES, 'UTF-8'); ?>">
+                                    <?php echo htmlspecialchars($sug['label'], ENT_QUOTES, 'UTF-8'); ?>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <div class="sf-reply-input-row">
+                        <textarea class="sf-reply-textarea"
+                                  data-reply-input
+                                  rows="1"
+                                  maxlength="2000"
+                                  placeholder="<?php echo $hasChat
+                                      ? 'Message guest... (Enter to send)'
+                                      : 'Write your reply to send via email...'; ?>"></textarea>
+                        <button type="button" class="sf-btn-send sf-btn-send-circle" data-send-reply data-resolve="0" aria-label="Send reply" title="Send reply (Enter)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        </button>
+                    </div>
 
                     <div class="sf-reply-controls">
+                        <button type="button" class="sf-suggest-toggle-btn" data-toggle-suggestions aria-expanded="false" title="Show or hide suggested replies">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+                            <span>Suggestions</span>
+                        </button>
+
                         <div class="sf-reply-checks">
                             <?php if ($hasChat): ?>
                                 <label class="sf-reply-check">
@@ -456,15 +465,10 @@ if (!function_exists('sf_reply_ui_render_panel')) {
                                     <span>Email Copy</span>
                                 </label>
                             <?php elseif ($hasChat): ?>
-                                <span class="sf-reply-muted-note">No email on file (Live Chat only)</span>
+                                <span class="sf-reply-muted-note">Live Chat only</span>
                             <?php else: ?>
-                                <span class="sf-reply-muted-note">No deliverable email address on file</span>
+                                <span class="sf-reply-muted-note">No deliverable email on file</span>
                             <?php endif; ?>
-                        </div>
-
-                        <div class="sf-reply-buttons">
-                            <button type="button" class="sf-btn-send" data-send-reply data-resolve="0">Send Reply</button>
-                            <button type="button" class="sf-btn-send-resolve" data-send-reply data-resolve="1">Send &amp; Resolve</button>
                         </div>
                     </div>
                 </div>
