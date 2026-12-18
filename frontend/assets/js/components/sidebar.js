@@ -108,6 +108,8 @@ function showConfirm(opts) {
         iconVal = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
     } else if (iconVal === 'image') {
         iconVal = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+    } else if (iconVal === 'logout') {
+        iconVal = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
     }
 
     if (iconVal.indexOf('<svg') !== -1) {
@@ -165,8 +167,25 @@ function darkenHex(hex) {
 }
 
 // Global handler: intercept submit buttons inside forms with data-confirm-* attributes
+// and staff logout links so Admin & Receptionist always get a confirmation prompt.
 document.addEventListener('DOMContentLoaded', function() {
     document.body.addEventListener('click', function(e) {
+        var logoutLink = e.target.closest('a[href="logout"]:not([data-no-confirm]), a[href^="logout?"]:not([data-no-confirm])');
+        if (logoutLink) {
+            e.preventDefault();
+            var targetHref = logoutLink.getAttribute('href') || 'logout';
+            showConfirm({
+                title:        'Log Out?',
+                message:      'Are you sure you want to log out of your account?',
+                icon:         'logout',
+                iconBg:       '#FEE2E2',
+                confirmText:  'Yes, Log Out',
+                confirmColor: '#DC2626',
+                onConfirm: function() { window.location.href = targetHref; }
+            });
+            return;
+        }
+
         var btn = e.target.closest('button[type="submit"]');
         if (!btn) return;
         var form = btn.closest('form[data-confirm-title], form[data-confirm-msg]');
