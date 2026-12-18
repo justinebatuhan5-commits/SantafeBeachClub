@@ -292,3 +292,32 @@ document.addEventListener('keydown', function(e) {
         setTimeout(updateToggleIcon, 50);
     });
 })();
+
+// Fallback logout confirmation if sidebar.js is not loaded on a header-only page
+(function() {
+    if (window.__sfbcLogoutConfirmBound) return;
+    window.__sfbcLogoutConfirmBound = true;
+    document.addEventListener('click', function(e) {
+        var logoutLink = e.target && e.target.closest
+            ? e.target.closest('a[href="logout"]:not([data-no-confirm]), a[href^="logout?"]:not([data-no-confirm]), a[href="logout.php"]:not([data-no-confirm]), a[href^="logout.php?"]:not([data-no-confirm])')
+            : null;
+        if (!logoutLink) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var targetHref = logoutLink.getAttribute('href') || 'logout';
+        var overlay = document.getElementById('sfbc-confirm-overlay');
+        if (typeof showConfirm === 'function' && overlay) {
+            showConfirm({
+                title:        'Log Out?',
+                message:      'Are you sure you want to log out of your account?',
+                icon:         'logout',
+                iconBg:       '#FEE2E2',
+                confirmText:  'Yes, Log Out',
+                confirmColor: '#DC2626',
+                onConfirm: function() { window.location.href = targetHref; }
+            });
+        } else if (window.confirm('Are you sure you want to log out of your account?')) {
+            window.location.href = targetHref;
+        }
+    }, true);
+})();

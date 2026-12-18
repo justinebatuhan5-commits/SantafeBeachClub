@@ -307,18 +307,36 @@
     }
 
     // Sends keepalive request to backend and resets inactivity timer
-    async function keepSessionAlive() {
-        recordActivity();
-        dismissWarning(true);
+    let lastHeartbeatAt = Date.now();
+    const HEARTBEAT_INTERVAL_MS = 180 * 1000; // 3 minutes
 
+    async function sendBackgroundHeartbeat(force) {
+        const now = Date.now();
+        if (!force && (now - lastHeartbeatAt < HEARTBEAT_INTERVAL_MS)) return;
+        if (!force && (now - getLastActivity() >= HEARTBEAT_INTERVAL_MS)) return;
+        lastHeartbeatAt = now;
         try {
-            await fetch('../backend/api/api_heartbeat.php', {
+            const res = await fetch('../backend/api/api_heartbeat.php', {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
+            if (res.status === 401) {
+                const data = await res.json().catch(function () { return {}; });
+                if (data && data.locked && data.redirect) {
+                    window.location.href = data.redirect;
+                } else {
+                    window.location.href = getRedirectUrl();
+                }
+            }
         } catch (e) {
             // Heartbeat best-effort
         }
+    }
+
+    async function keepSessionAlive() {
+        recordActivity();
+        dismissWarning(true);
+        await sendBackgroundHeartbeat(true);
     }
 
     function dismissWarning(notify) {
@@ -352,7 +370,7 @@
 
             if (left <= 0) {
                 clearInterval(tickerIntervalId);
-                performLogout();
+                performIdleTimeout();
                 return;
             }
 
@@ -370,6 +388,34 @@
         }
     }
 
+    let isHandlingTimeout = false;
+
+    async function performIdleTimeout() {
+        if (isHandlingTimeout) return;
+        isHandlingTimeout = true;
+        try {
+            const body = new URLSearchParams();
+            body.set('action', 'idle_lock');
+            body.set('return_url', window.location.pathname + window.location.search);
+            const res = await fetch('../backend/api/api_heartbeat.php?action=idle_lock', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: body.toString()
+            });
+            const data = await res.json().catch(function () { return null; });
+            if (data && data.locked && data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+        } catch (e) {
+            // Fall back to standard logout if heartbeat check fails
+        }
+        performLogout();
+    }
+
     function performLogout() {
         try {
             const keys = [];
@@ -381,18 +427,20 @@
         } catch (e) {}
         localStorage.setItem(LOGOUT_FLAG_KEY, Date.now().toString());
         // Clean session and redirect to login page with timeout notice
-        window.location.href = '/SantaBeachClub-BookingSystem/frontend/logout.php?timeout=1';
+        window.location.href = 'logout.php?timeout=1';
     }
 
-    // Heartbeat check every 2 seconds
+    // Heartbeat check every 1 second
     function checkInactivity() {
         const elapsed = Math.floor((Date.now() - getLastActivity()) / 1000);
         const remaining = TIMEOUT_SECONDS - elapsed;
 
         if (remaining <= 0) {
-            performLogout();
+            performIdleTimeout();
             return;
         }
+
+        sendBackgroundHeartbeat(false);
 
         if (remaining <= WARNING_SECONDS) {
             if (!isWarningActive) {
@@ -428,7 +476,7 @@
                 if (isWarningActive) {
                     dismissWarning(false);
                 }
-            } else if (e.key === LOGOUT_FLAG_KEY) {
+            } else if (e.key === LOGOUT_FLAG_KEY && e.newValue) {
                 // Logged out from another tab
                 window.location.href = getRedirectUrl();
             }

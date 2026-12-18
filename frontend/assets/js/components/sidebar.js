@@ -168,40 +168,53 @@ function darkenHex(hex) {
 
 // Global handler: intercept submit buttons inside forms with data-confirm-* attributes
 // and staff logout links so Admin & Receptionist always get a confirmation prompt.
-document.addEventListener('DOMContentLoaded', function() {
-    document.body.addEventListener('click', function(e) {
-        var logoutLink = e.target.closest('a[href="logout"]:not([data-no-confirm]), a[href^="logout?"]:not([data-no-confirm])');
-        if (logoutLink) {
+(function() {
+    if (!window.__sfbcLogoutConfirmBound) {
+        window.__sfbcLogoutConfirmBound = true;
+        document.addEventListener('click', function(e) {
+            var logoutLink = e.target && e.target.closest
+                ? e.target.closest('a[href="logout"]:not([data-no-confirm]), a[href^="logout?"]:not([data-no-confirm]), a[href="logout.php"]:not([data-no-confirm]), a[href^="logout.php?"]:not([data-no-confirm])')
+                : null;
+            if (!logoutLink) return;
             e.preventDefault();
+            e.stopPropagation();
             var targetHref = logoutLink.getAttribute('href') || 'logout';
-            showConfirm({
-                title:        'Log Out?',
-                message:      'Are you sure you want to log out of your account?',
-                icon:         'logout',
-                iconBg:       '#FEE2E2',
-                confirmText:  'Yes, Log Out',
-                confirmColor: '#DC2626',
-                onConfirm: function() { window.location.href = targetHref; }
-            });
-            return;
-        }
+            var overlay = document.getElementById('sfbc-confirm-overlay');
+            if (typeof showConfirm === 'function' && overlay) {
+                showConfirm({
+                    title:        'Log Out?',
+                    message:      'Are you sure you want to log out of your account?',
+                    icon:         'logout',
+                    iconBg:       '#FEE2E2',
+                    confirmText:  'Yes, Log Out',
+                    confirmColor: '#DC2626',
+                    onConfirm: function() { window.location.href = targetHref; }
+                });
+            } else if (window.confirm('Are you sure you want to log out of your account?')) {
+                window.location.href = targetHref;
+            }
+        }, true);
+    }
 
-        var btn = e.target.closest('button[type="submit"]');
-        if (!btn) return;
-        var form = btn.closest('form[data-confirm-title], form[data-confirm-msg]');
-        if (!form) return;
-        e.preventDefault();
-        showConfirm({
-            title:        form.dataset.confirmTitle   || 'Are you sure?',
-            message:      form.dataset.confirmMsg     || 'This action cannot be undone.',
-            icon:         form.dataset.confirmIcon    || '',
-            iconBg:       form.dataset.confirmIconBg  || '#FEF3C7',
-            confirmText:  form.dataset.confirmText    || 'Confirm',
-            confirmColor: form.dataset.confirmColor   || '#DC2626',
-            onConfirm: function() { form.submit(); }
+    document.addEventListener('DOMContentLoaded', function() {
+        document.body.addEventListener('click', function(e) {
+            var btn = e.target.closest('button[type="submit"]');
+            if (!btn) return;
+            var form = btn.closest('form[data-confirm-title], form[data-confirm-msg]');
+            if (!form) return;
+            e.preventDefault();
+            showConfirm({
+                title:        form.dataset.confirmTitle   || 'Are you sure?',
+                message:      form.dataset.confirmMsg     || 'This action cannot be undone.',
+                icon:         form.dataset.confirmIcon    || '',
+                iconBg:       form.dataset.confirmIconBg  || '#FEF3C7',
+                confirmText:  form.dataset.confirmText    || 'Confirm',
+                confirmColor: form.dataset.confirmColor   || '#DC2626',
+                onConfirm: function() { form.submit(); }
+            });
         });
     });
-});
+})();
 
 // Live-refresh notification badge for both admin and reception sidebars.
 (function() {

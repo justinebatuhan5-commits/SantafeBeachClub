@@ -9,7 +9,8 @@ if (session_status() === PHP_SESSION_NONE) {
             || (($_SERVER['SERVER_PORT'] ?? 80) == 443)
             || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
 
-    // Enforce strict security settings on session cookies
+    // Enforce strict security settings on session cookies and match 8h max session lifetime
+    ini_set('session.gc_maxlifetime', '28800');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.cookie_samesite', 'Lax');
