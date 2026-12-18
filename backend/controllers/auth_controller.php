@@ -162,6 +162,33 @@ function sfbc_handle_portal_login_page(mysqli $conn, string $portal): array
                                 }
 
                                 if (is_device_trusted((int)$row['id'], $cfg['userType'], $conn)) {
+                                    require_once dirname(__DIR__) . '/helpers/pin_helper.php';
+                                    if (sfbc_pin_has_configured($conn, (int)$row['id'], $cfg['userType'])) {
+                                        session_regenerate_id(true);
+
+                                        $_SESSION['pin_pending_admin_id']       = (int)$row['id'];
+                                        $_SESSION['pin_pending_admin_username'] = $username;
+                                        $_SESSION['pin_pending_admin_role']     = $cfg['role'];
+                                        $_SESSION['pin_pending_admin_usertype'] = $cfg['userType'];
+                                        $_SESSION['pin_mode']                   = 'login';
+                                        $_SESSION['login_source']               = $cfg['loginSource'];
+
+                                        RateLimiter::clearFailedLogins($conn, (int)$row['id'], $table);
+                                        SecurityLogger::log($conn, 'MFA_PIN_REQUIRED', "Trusted device requires 6-digit security PIN ({$cfg['userType']})", SecurityLogger::LEVEL_INFO, $username);
+
+                                        if ($is_ajax) {
+                                            sfbc_send_json_and_exit([
+                                                'success'  => true,
+                                                'mfa'      => true,
+                                                'pin'      => true,
+                                                'redirect' => 'verify_pin'
+                                            ]);
+                                        }
+
+                                        header('Location: verify_pin');
+                                        exit;
+                                    }
+
                                     session_regenerate_id(true);
                                     $_SESSION['admin_logged_in']    = true;
                                     $_SESSION['admin_username']     = $username;
@@ -594,4 +621,144 @@ function sfbc_handle_admin_reauth_page(mysqli $conn): array
     }
 
     return compact('return', 'error');
+}
+
+function sfbc_sanitize_pin_return_url(?string $rawUrl, string $fallback): string
+{
+    $url = trim((string)$rawUrl);
+    if ($url === '' || str_contains($url, 'verify_pin') || str_contains($url, 'logout')) {
+        return $fallback;
+    }
+    $path = (string)(parse_url($url, PHP_URL_PATH) ?? '');
+    $query = (string)(parse_url($url, PHP_URL_QUERY) ?? '');
+    $base = basename($path);
+    if ($base === '' || !preg_match('/^[a-zA-Z0-9_\-]+\.php$|^[a-zA-Z0-9_\-]+$/', $base)) {
+        return $fallback;
+    }
+    $base = preg_replace('/\.php$/', '', $base) ?? $base;
+    return $query !== '' ? ($base . '?' . $query) : $base;
+}
+
+function sfbc_handle_verify_pin_page(mysqli $conn): array
+{
+    require_once dirname(__DIR__) . '/helpers/pin_helper.php';
+    require_once dirname(__DIR__) . '/helpers/admin_session_helper.php';
+    require_once dirname(__DIR__) . '/helpers/device_trust_helper.php';
+
+    $isUnlockMode = (
+        isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true
+        && !empty($_SESSION['pin_locked'])
+    );
+    $isLoginMode = (
+        !empty($_SESSION['pin_pending_admin_id'])
+        && (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true)
+    );
+
+    if (isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true && !$isUnlockMode) {
+        $dest = ($_SESSION['admin_role'] ?? 'receptionist') === 'admin' ? 'admin_dashboard' : 'dashboard';
+        header("Location: {$dest}");
+        exit;
+    }
+
+    if (!$isUnlockMode && !$isLoginMode) {
+        $src = $_SESSION['login_source'] ?? 'staff';
+        header('Location: ' . ($src === 'admin' ? 'admin_login' : 'staff_login'));
+        exit;
+    }
+
+    if ($isUnlockMode) {
+        $userId      = (int)($_SESSION['admin_account_id'] ?? 0);
+        $username    = (string)($_SESSION['admin_username'] ?? 'Staff');
+        $role        = (string)($_SESSION['admin_role'] ?? 'receptionist');
+        $userType    = (string)($_SESSION['admin_user_type'] ?? ($role === 'admin' ? 'admin' : 'receptionist'));
+        $loginSource = (string)($_SESSION['login_source'] ?? ($role === 'admin' ? 'admin' : 'reception'));
+        $mode        = 'unlock';
+    } else {
+        $userId      = (int)($_SESSION['pin_pending_admin_id'] ?? 0);
+        $username    = (string)($_SESSION['pin_pending_admin_username'] ?? 'Staff');
+        $role        = (string)($_SESSION['pin_pending_admin_role'] ?? 'receptionist');
+        $userType    = (string)($_SESSION['pin_pending_admin_usertype'] ?? ($role === 'admin' ? 'admin' : 'receptionist'));
+        $loginSource = (string)($_SESSION['login_source'] ?? ($role === 'admin' ? 'admin' : 'reception'));
+        $mode        = 'login';
+    }
+
+    $defaultDest = ($role === 'admin') ? 'admin_dashboard' : 'dashboard';
+    $loginPage   = ($loginSource === 'admin') ? 'admin_login' : 'staff_login';
+    $error       = '';
+    $is_ajax     = sfbc_is_ajax_request();
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!verify_csrf_token()) {
+            $error = 'Security validation failed (Invalid or expired CSRF token).';
+            SecurityLogger::log($conn, 'CSRF_MISMATCH', 'CSRF verification failed on PIN verify', SecurityLogger::LEVEL_WARNING, $username);
+        } else {
+            $pin = trim((string)($_POST['pin'] ?? ''));
+            $verify = sfbc_pin_verify($conn, $userId, $userType, $pin, $username);
+
+            if ($verify['success']) {
+                session_regenerate_id(true);
+
+                if ($mode === 'login') {
+                    $_SESSION['admin_logged_in']    = true;
+                    $_SESSION['admin_username']     = $username;
+                    $_SESSION['admin_role']         = $role;
+                    $_SESSION['session_start_time'] = time();
+                    $_SESSION['last_activity']      = time();
+                    admin_session_register($conn, $userId, $userType, $username);
+                    remember_trusted_device($userId, $userType, $conn);
+
+                    unset(
+                        $_SESSION['pin_pending_admin_id'],
+                        $_SESSION['pin_pending_admin_username'],
+                        $_SESSION['pin_pending_admin_role'],
+                        $_SESSION['pin_pending_admin_usertype'],
+                        $_SESSION['pin_mode']
+                    );
+
+                    log_activity($conn, $username, 'Login Security PIN', 'Verified 6-digit PIN on trusted device');
+                    SecurityLogger::log($conn, 'LOGIN_SUCCESS_PIN', "User logged in with 6-digit PIN ({$userType})", SecurityLogger::LEVEL_INFO, $username);
+                    $redirect = $defaultDest;
+                } else {
+                    $_SESSION['last_activity'] = time();
+                    $returnUrl = sfbc_sanitize_pin_return_url($_SESSION['pin_return_url'] ?? '', $defaultDest);
+                    unset($_SESSION['pin_locked'], $_SESSION['pin_mode'], $_SESSION['pin_return_url']);
+                    admin_session_register($conn, $userId, $userType, $username);
+
+                    log_activity($conn, $username, 'Session Unlocked', 'Unlocked idle session with 6-digit PIN');
+                    SecurityLogger::log($conn, 'IDLE_UNLOCK_PIN', "Idle session unlocked via 6-digit PIN ({$userType})", SecurityLogger::LEVEL_INFO, $username);
+                    $redirect = $returnUrl;
+                }
+
+                if ($is_ajax) {
+                    sfbc_send_json_and_exit(['success' => true, 'redirect' => $redirect]);
+                }
+
+                header("Location: {$redirect}");
+                exit;
+            }
+
+            $error = $verify['message'];
+            if (!empty($verify['locked'])) {
+                session_unset();
+                session_destroy();
+                if ($is_ajax) {
+                    sfbc_send_json_and_exit([
+                        'success'  => false,
+                        'locked'   => true,
+                        'message'  => $error,
+                        'redirect' => $loginPage,
+                    ]);
+                }
+            }
+        }
+
+        if ($is_ajax) {
+            sfbc_send_json_and_exit([
+                'success' => false,
+                'message' => $error,
+            ]);
+        }
+    }
+
+    return compact('username', 'role', 'userType', 'loginSource', 'loginPage', 'mode', 'error');
 }

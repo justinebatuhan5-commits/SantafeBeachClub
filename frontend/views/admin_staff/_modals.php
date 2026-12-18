@@ -26,6 +26,10 @@
                 <input type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp,image/gif">
             </div>
             <div class="admin-form-group">
+                <label>6-Digit Security PIN (Optional)</label>
+                <input type="password" id="addStaffPinInput" name="security_pin" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="new-password" placeholder="e.g. 123456 (for quick re-login &amp; idle unlock)">
+            </div>
+            <div class="admin-form-group">
                 <label>Role</label>
                 <select name="role">
                     <option value="receptionist" selected>Receptionist</option>
@@ -97,6 +101,33 @@
             <input type="hidden" name="staff_type" id="resetStaffType">
             <div class="admin-form-group"><label>New Password</label><input type="password" name="new_password" required minlength="8" placeholder="Min 8 chars: upper, lower, number, symbol" title="Must be 8+ characters with uppercase, lowercase, number, and special character"></div>
             <button type="submit" class="btn-primary" style="width:100%;justify-content:center;">Save New Password</button>
+        </form>
+    </div>
+</div>
+
+<!-- Set / Update Security PIN Modal -->
+<div class="modal-overlay" id="pinModal">
+    <div class="modal-box">
+        <button type="button" class="modal-close" data-close-modal="pinModal">&times;</button>
+        <h3>6-Digit Security PIN</h3>
+        <p class="modal-sub" id="pinModalSub">Set or update the 6-digit security PIN for this account.</p>
+        <form method="POST">
+            <?php echo $staffData['csrfField']; ?>
+            <input type="hidden" name="action" value="set_pin">
+            <input type="hidden" name="staff_id" id="pinStaffId">
+            <input type="hidden" name="staff_type" id="pinStaffType">
+            <div class="admin-form-group">
+                <label>New 6-Digit PIN (Numbers only)</label>
+                <input type="password" name="security_pin" id="pinModalInput" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="new-password" placeholder="Enter 6 digits (e.g. 482910)">
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:8px;">Save 6-Digit PIN</button>
+        </form>
+        <form method="POST" id="clearPinForm">
+            <?php echo $staffData['csrfField']; ?>
+            <input type="hidden" name="action" value="clear_pin">
+            <input type="hidden" name="staff_id" id="clearPinStaffId">
+            <input type="hidden" name="staff_type" id="clearPinStaffType">
+            <button type="submit" class="btn-danger" id="clearPinBtn" style="width:100%;justify-content:center;background:none;border:1px solid #FCA5A5;color:#DC2626;">Remove Security PIN</button>
         </form>
     </div>
 </div>

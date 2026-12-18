@@ -43,6 +43,17 @@ if (isset($_SESSION['mfa_pending_admin_id']) && (!isset($_SESSION['admin_logged_
     exit;
 }
 
+if (!empty($_SESSION['pin_pending_admin_id']) && (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true)) {
+    if ($is_api_request) {
+        http_response_code(401);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => 'Security PIN verification required', 'redirect' => 'verify_pin']);
+        exit;
+    }
+    header('Location: verify_pin');
+    exit;
+}
+
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
     if ($is_api_request) {
         http_response_code(401);
@@ -89,16 +100,48 @@ if (isset($_SESSION['session_start_time']) && (time() - $_SESSION['session_start
     exit;
 }
 
+// ── Idle PIN Lock Check ───────────────────────────────────────────────────
+if (!empty($_SESSION['pin_locked'])) {
+    if ($is_api_request) {
+        http_response_code(401);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => 'Session locked due to inactivity. Enter your 6-digit PIN to unlock.', 'redirect' => 'verify_pin?mode=unlock']);
+        exit;
+    }
+    header('Location: verify_pin?mode=unlock');
+    exit;
+}
+
 // ── Inactivity Timeout Check (15 minutes = 900 seconds) ─────────────────
 $inactivity_limit = 900;
 if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > $inactivity_limit)) {
-    // Session expired due to inactivity
+    require_once __DIR__ . '/pin_helper.php';
+    $uid = (int)($_SESSION['admin_account_id'] ?? 0);
+    $utype = (string)($_SESSION['admin_user_type'] ?? (($_SESSION['admin_role'] ?? '') === 'admin' ? 'admin' : 'receptionist'));
+
+    if (sfbc_pin_has_configured($conn, $uid, $utype)) {
+        $_SESSION['pin_locked'] = true;
+        $_SESSION['pin_mode'] = 'unlock';
+        if (!$is_api_request && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            $_SESSION['pin_return_url'] = (string)($_SERVER['REQUEST_URI'] ?? '');
+        }
+        if ($is_api_request) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Session locked due to inactivity. Enter your 6-digit PIN to unlock.', 'redirect' => 'verify_pin?mode=unlock']);
+            exit;
+        }
+        header('Location: verify_pin?mode=unlock');
+        exit;
+    }
+
+    // Session expired due to inactivity (no PIN set)
     $role = $_SESSION['admin_role'] ?? 'receptionist';
     $source = $_SESSION['login_source'] ?? ($role === 'admin' ? 'admin' : 'reception');
-    
+
     session_unset();
     session_destroy();
-    
+
     $dest = ($source === 'admin') ? 'admin_login?timeout=1' : 'staff_login?timeout=1';
     if ($is_api_request) {
         http_response_code(401);
@@ -110,4 +153,3 @@ if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > 
     exit;
 }
 $_SESSION['last_activity'] = time();
-?>

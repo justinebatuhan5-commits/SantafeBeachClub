@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../helpers/rbac_helper.php';
 require_once __DIR__ . '/../helpers/security_logger.php';
 require_once __DIR__ . '/../helpers/password_helper.php';
+require_once __DIR__ . '/../helpers/pin_helper.php';
 require_once __DIR__ . '/../helpers/cloudinary_helper.php';
 require_once __DIR__ . '/../helpers/file_scanner.php';
 
@@ -65,6 +66,7 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
         $uname       = trim((string)($_POST['username'] ?? ''));
         $email       = trim((string)($_POST['email'] ?? ''));
         $pw          = (string)($_POST['password'] ?? '');
+        $pin         = trim((string)($_POST['security_pin'] ?? ''));
         $role        = 'receptionist';
         $targetTable = 'receptionists';
         $photoPath   = null;
@@ -86,6 +88,8 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
             $_SESSION['staff_error'] = 'Please provide a valid personal/MFA email address.';
         } elseif (($pwError = pw_validate($pw)) !== null) {
             $_SESSION['staff_error'] = $pwError;
+        } elseif ($pin !== '' && !sfbc_pin_is_valid_format($pin)) {
+            $_SESSION['staff_error'] = 'Security PIN must be exactly 6 numeric digits (0-9).';
         } else {
             $dupFound = false;
             foreach (['administrators', 'receptionists'] as $tbl) {
@@ -108,8 +112,12 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
                 $stmt = $conn->prepare("INSERT INTO `{$targetTable}` (username, email, password, profile_photo) VALUES (?,?,?,?)");
                 $stmt->bind_param('ssss', $uname, $email, $hash, $photoPath);
                 $stmt->execute();
+                $newStaffId = (int)$conn->insert_id;
                 $stmt->close();
-                log_activity($conn, $admin, 'Staff Created', "Added $role account: $uname with OTP email: $email");
+                if ($pin !== '' && $newStaffId > 0) {
+                    sfbc_pin_set($conn, $newStaffId, 'receptionist', $pin);
+                }
+                log_activity($conn, $admin, 'Staff Created', "Added $role account: $uname with OTP email: $email" . ($pin !== '' ? ' + 6-digit PIN' : ''));
                 SecurityLogger::log($conn, 'STAFF_CREATED', "Added {$role} account: {$uname}", SecurityLogger::LEVEL_INFO, $admin);
                 $_SESSION['staff_success'] = "Staff account \"$uname\" ($role) created.";
             }
@@ -256,6 +264,49 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
         }
     }
 
+    if ($action === 'set_pin') {
+        $targetId   = (int)($_POST['staff_id'] ?? 0);
+        $newPin     = trim((string)($_POST['security_pin'] ?? ''));
+        $staffUtype = in_array($_POST['staff_type'] ?? '', ['admin', 'receptionist'], true) ? $_POST['staff_type'] : 'receptionist';
+        $staffTable = ($staffUtype === 'admin') ? 'administrators' : 'receptionists';
+
+        $stmt = $conn->prepare("SELECT username FROM `{$staffTable}` WHERE id = ?");
+        $stmt->bind_param('i', $targetId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$row) {
+            $_SESSION['staff_error'] = 'Staff account not found.';
+        } elseif (!sfbc_pin_is_valid_format($newPin)) {
+            $_SESSION['staff_error'] = 'Security PIN must be exactly 6 numeric digits (0-9).';
+        } else {
+            sfbc_pin_set($conn, $targetId, $staffUtype, $newPin);
+            log_activity($conn, $admin, 'Security PIN Updated', "Set 6-digit security PIN for: {$row['username']}");
+            SecurityLogger::log($conn, 'PIN_UPDATED', "Updated 6-digit security PIN for {$staffUtype}: {$row['username']}", SecurityLogger::LEVEL_INFO, $admin);
+            $_SESSION['staff_success'] = "6-digit security PIN updated for \"{$row['username']}\".";
+        }
+    }
+
+    if ($action === 'clear_pin') {
+        $targetId   = (int)($_POST['staff_id'] ?? 0);
+        $staffUtype = in_array($_POST['staff_type'] ?? '', ['admin', 'receptionist'], true) ? $_POST['staff_type'] : 'receptionist';
+        $staffTable = ($staffUtype === 'admin') ? 'administrators' : 'receptionists';
+
+        $stmt = $conn->prepare("SELECT username FROM `{$staffTable}` WHERE id = ?");
+        $stmt->bind_param('i', $targetId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if ($row) {
+            sfbc_pin_clear($conn, $targetId, $staffUtype);
+            log_activity($conn, $admin, 'Security PIN Removed', "Removed security PIN for: {$row['username']}");
+            SecurityLogger::log($conn, 'PIN_REMOVED', "Removed security PIN for {$staffUtype}: {$row['username']}", SecurityLogger::LEVEL_INFO, $admin);
+            $_SESSION['staff_success'] = "Security PIN removed for \"{$row['username']}\".";
+        }
+    }
+
     if ($action === 'toggle_lock') {
         $targetId   = (int)($_POST['staff_id'] ?? 0);
         $lockOp     = $_POST['lock_op'] ?? '';
@@ -282,7 +333,7 @@ function sfbc_staff_handle_post(mysqli $conn, string $admin, string $frontendDir
                 SecurityLogger::log($conn, 'ACCOUNT_MANUALLY_LOCKED', "Admin {$admin} locked account: {$row['username']}", SecurityLogger::LEVEL_WARNING, $row['username']);
                 $_SESSION['staff_success'] = "Account \"{$row['username']}\" has been locked and suspended.";
             } elseif ($lockOp === 'unlock') {
-                $upd = $conn->prepare("UPDATE `{$staffTable}` SET locked_until = NULL, failed_login_count = 0 WHERE id = ?");
+                $upd = $conn->prepare("UPDATE `{$staffTable}` SET locked_until = NULL, failed_login_count = 0, pin_failed_attempts = 0 WHERE id = ?");
                 $upd->bind_param('i', $targetId);
                 $upd->execute();
                 $upd->close();
@@ -341,9 +392,9 @@ function sfbc_handle_admin_staff_page(mysqli $conn): array
     unset($_SESSION['staff_success'], $_SESSION['staff_error']);
 
     $staffRes = $conn->query("
-        SELECT id, username, email, 'admin' AS role, 'admin' AS user_type, profile_photo, locked_until, failed_login_count, created_at FROM administrators
+        SELECT id, username, email, 'admin' AS role, 'admin' AS user_type, profile_photo, locked_until, failed_login_count, (security_pin_hash IS NOT NULL AND security_pin_hash <> '') AS has_pin, created_at FROM administrators
         UNION ALL
-        SELECT id, username, email, 'receptionist' AS role, 'receptionist' AS user_type, profile_photo, locked_until, failed_login_count, created_at FROM receptionists
+        SELECT id, username, email, 'receptionist' AS role, 'receptionist' AS user_type, profile_photo, locked_until, failed_login_count, (security_pin_hash IS NOT NULL AND security_pin_hash <> '') AS has_pin, created_at FROM receptionists
         ORDER BY role ASC, created_at ASC
     ");
 

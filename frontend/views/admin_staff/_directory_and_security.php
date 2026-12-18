@@ -148,6 +148,17 @@
                     <?php endif; ?>
 
                     <button type="button" class="staff-action-reset"
+                        data-action="open-pin-modal"
+                        data-id="<?php echo (int)$s['id']; ?>"
+                        data-username="<?php echo htmlspecialchars((string)$s['username'], ENT_QUOTES); ?>"
+                        data-type="<?php echo htmlspecialchars($staffType, ENT_QUOTES); ?>"
+                        data-has-pin="<?php echo !empty($s['has_pin']) ? '1' : '0'; ?>"
+                        title="<?php echo !empty($s['has_pin']) ? 'Change 6-digit security PIN' : 'Set 6-digit security PIN'; ?>">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <?php echo !empty($s['has_pin']) ? 'PIN ✓' : 'Set PIN'; ?>
+                    </button>
+
+                    <button type="button" class="staff-action-reset"
                         data-action="open-reset-password"
                         data-id="<?php echo (int)$s['id']; ?>"
                         data-username="<?php echo htmlspecialchars((string)$s['username'], ENT_QUOTES); ?>"

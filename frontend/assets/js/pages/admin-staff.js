@@ -24,6 +24,19 @@
         document.getElementById('editPhotoModal').classList.add('open');
     }
 
+    function openPinModal(id, username, hasPin, type) {
+        document.getElementById('pinStaffId').value = id;
+        document.getElementById('pinStaffType').value = type || 'receptionist';
+        document.getElementById('clearPinStaffId').value = id;
+        document.getElementById('clearPinStaffType').value = type || 'receptionist';
+        const pinInput = document.getElementById('pinModalInput');
+        if (pinInput) pinInput.value = '';
+        document.getElementById('pinModalSub').textContent = (hasPin ? 'Update' : 'Set') + ' the 6-digit security PIN for "' + username + '".';
+        document.getElementById('clearPinBtn').style.display = hasPin ? 'flex' : 'none';
+        document.getElementById('pinModal').classList.add('open');
+        if (pinInput) setTimeout(() => pinInput.focus(), 60);
+    }
+
     function checkPasswordStrength() {
         const input = document.getElementById('staffPassword');
         if (!input) return;
@@ -108,6 +121,13 @@
                 actionEl.getAttribute('data-username') || '',
                 actionEl.getAttribute('data-type') || 'receptionist'
             );
+        } else if (action === 'open-pin-modal') {
+            openPinModal(
+                actionEl.getAttribute('data-id'),
+                actionEl.getAttribute('data-username') || '',
+                actionEl.getAttribute('data-has-pin') === '1',
+                actionEl.getAttribute('data-type') || 'receptionist'
+            );
         }
     });
 
@@ -120,6 +140,8 @@
     document.addEventListener('input', function (e) {
         if (e.target.id === 'staffPassword') {
             checkPasswordStrength();
+        } else if (e.target.id === 'pinModalInput' || e.target.id === 'addStaffPinInput') {
+            e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
         }
     });
 
@@ -132,5 +154,6 @@
     window.openReset = openReset;
     window.openEditEmail = openEditEmail;
     window.openEditPhoto = openEditPhoto;
+    window.openPinModal = openPinModal;
     window.checkPasswordStrength = checkPasswordStrength;
 })();
