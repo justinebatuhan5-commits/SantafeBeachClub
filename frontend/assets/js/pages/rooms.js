@@ -126,6 +126,8 @@
         var nightsMetaEl = document.getElementById('bs-nights');
         var bookBtn = document.getElementById('btn-book-now');
         var clearLink = document.getElementById('bs-clear-link');
+        var shortcutTotalEl = document.getElementById('rooms-summary-shortcut-total');
+        var shortcutEl = document.getElementById('rooms-summary-shortcut');
 
         var keys = Object.keys(selectedRooms);
         var grandTotal = 0;
@@ -135,6 +137,8 @@
             if (placeholder) placeholder.style.display = 'block';
             if (selectedDiv) selectedDiv.style.display = 'none';
             if (totalEl) totalEl.innerHTML = '&#8369; 0.00';
+            if (shortcutTotalEl) shortcutTotalEl.innerHTML = '&#8369; 0.00';
+            if (shortcutEl) shortcutEl.classList.remove('rooms-summary-shortcut--active');
             if (depositPill) depositPill.style.display = 'none';
             if (nightsMetaEl) nightsMetaEl.textContent = baseNights + ' night' + (baseNights > 1 ? 's' : '');
             if (bookBtn) bookBtn.disabled = true;
@@ -142,6 +146,7 @@
             var mobileBar = document.getElementById('mobile-book-bar');
             if (mobileBar) mobileBar.classList.remove('mobile-book-bar--active');
             document.body.classList.remove('has-mobile-bar');
+            document.documentElement.classList.remove('has-mobile-bar');
             return;
         }
 
@@ -199,7 +204,14 @@
             }
         });
 
-        totalEl.innerHTML = '&#8369; ' + grandTotal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        var formattedGrandTotal = '&#8369; ' + grandTotal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        totalEl.innerHTML = formattedGrandTotal;
+        if (shortcutTotalEl) {
+            shortcutTotalEl.innerHTML = totalRooms + ' room' + (totalRooms !== 1 ? 's' : '') + ' &middot; ' + formattedGrandTotal;
+        }
+        if (shortcutEl) {
+            shortcutEl.classList.add('rooms-summary-shortcut--active');
+        }
         if (depositAmtEl) {
             depositAmtEl.innerHTML = '&#8369; ' + (grandTotal * 0.5).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
@@ -215,8 +227,9 @@
             var mobileRoomCount = keys.reduce(function(sum, k) { return sum + selectedRooms[k].qty; }, 0);
             activeMobileBar.classList.add('mobile-book-bar--active');
             document.body.classList.add('has-mobile-bar');
+            document.documentElement.classList.add('has-mobile-bar');
             mobileCount.textContent = mobileRoomCount + ' room' + (mobileRoomCount > 1 ? 's' : '') + ' selected';
-            mobileTotal.innerHTML = '&#8369; ' + grandTotal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            mobileTotal.innerHTML = formattedGrandTotal;
         }
     }
 
@@ -432,7 +445,10 @@
         var counter = document.getElementById('room-modal-counter');
         mainImage.src = src;
         mainImage.alt = alt;
-        counter.textContent = (index + 1) + '/' + total;
+        if (counter) {
+            counter.textContent = (index + 1) + '/' + total;
+            counter.style.display = total > 1 ? '' : 'none';
+        }
 
         document.querySelectorAll('.room-modal-thumb').forEach(function(thumb) {
             thumb.classList.remove('room-modal-thumb--active');
@@ -461,7 +477,7 @@
             amenities = [];
         }
 
-        document.getElementById('room-modal-title').textContent = name.toUpperCase();
+        document.getElementById('room-modal-title').textContent = name;
         document.getElementById('room-modal-bed').textContent = bed;
         document.getElementById('room-modal-description').textContent = desc;
         var amenitiesWrap = document.getElementById('room-modal-amenities-wrap');
@@ -486,19 +502,24 @@
             photos = ['assets/hero-slide-4-hd.png'];
         }
 
-        photos.forEach(function(src, index) {
-            var thumb = document.createElement('button');
-            thumb.type = 'button';
-            thumb.className = 'room-modal-thumb' + (index === 0 ? ' room-modal-thumb--active' : '');
-            var image = document.createElement('img');
-            image.src = src;
-            image.alt = name + ' thumbnail ' + (index + 1);
-            thumb.appendChild(image);
-            thumb.onclick = function() {
-                setRoomModalImage(src, name, index, photos.length, thumb);
-            };
-            thumbsWrap.appendChild(thumb);
-        });
+        if (photos.length > 1) {
+            thumbsWrap.style.display = '';
+            photos.forEach(function(src, index) {
+                var thumb = document.createElement('button');
+                thumb.type = 'button';
+                thumb.className = 'room-modal-thumb' + (index === 0 ? ' room-modal-thumb--active' : '');
+                var image = document.createElement('img');
+                image.src = src;
+                image.alt = name + ' thumbnail ' + (index + 1);
+                thumb.appendChild(image);
+                thumb.onclick = function() {
+                    setRoomModalImage(src, name, index, photos.length, thumb);
+                };
+                thumbsWrap.appendChild(thumb);
+            });
+        } else {
+            thumbsWrap.style.display = 'none';
+        }
 
         setRoomModalImage(photos[0], name, 0, photos.length, thumbsWrap.querySelector('.room-modal-thumb'));
         modal.classList.add('room-modal--open');

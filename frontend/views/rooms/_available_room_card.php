@@ -51,36 +51,24 @@ $book_url      = 'book?' . http_build_query([
                  title="Click to view photos & amenities">
                 <div class="rate-photo-overlay">
                     <span class="rate-photo-badge">Explore this room</span>
-                    <div class="rate-photo-copy">
-                        <span class="rate-photo-kicker"><?php echo htmlspecialchars($label); ?></span>
-                        <strong class="rate-photo-title"><?php echo $capacity; ?> guests &middot; <?php echo htmlspecialchars($bed); ?></strong>
-                    </div>
                 </div>
                 <span class="rate-photo-count">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                     <?php echo count($modal_photos); ?>
                 </span>
             </div>
             <div class="rate-info">
                 <span class="rate-details-label">Your room at a glance</span>
+                <p class="rate-quick-meta">
+                    <span>Up to <?php echo (int)$capacity; ?> guest<?php echo (int)$capacity === 1 ? '' : 's'; ?></span>
+                    <span class="rate-meta-sep" aria-hidden="true">&middot;</span>
+                    <span><?php echo htmlspecialchars($bed); ?></span>
+                </p>
                 <dl class="rate-comparison">
-                    <div><dt>Capacity</dt><dd>Up to <?php echo (int)$capacity; ?> guests</dd></div>
-                    <div><dt>Sleeping arrangements</dt><dd><?php echo htmlspecialchars($bed); ?></dd></div>
                     <div><dt>Breakfast</dt><dd><?php echo $has_breakfast ? 'Included' : 'Not included'; ?></dd></div>
                     <div><dt>Extra person</dt><dd>&#8369;<?php echo number_format($extra_rate); ?></dd></div>
+                    <div><dt>Cancellation</dt><dd>Flexible cancellation</dd></div>
                 </dl>
-                <div class="rate-bed">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><line x1="12" y1="10" x2="12" y2="20"/></svg>
-                    <?php echo htmlspecialchars($bed); ?>
-                </div>
-                <p class="rate-desc"><?php echo htmlspecialchars($desc); ?></p>
-                <?php if (!empty($amenities)): ?>
-                <div class="rate-amenity-chips">
-                    <?php foreach (array_slice($amenities, 0, 4) as $chip): ?>
-                    <span class="rate-amenity-chip"><?php echo htmlspecialchars($chip); ?></span>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
                 <button
                     class="btn-view-room-info"
                     type="button"
@@ -90,7 +78,7 @@ $book_url      = 'book?' . http_build_query([
                     data-room-photos="<?php echo htmlspecialchars(json_encode($modal_photos), ENT_QUOTES); ?>"
                     data-room-amenities="<?php echo htmlspecialchars(json_encode($amenities), ENT_QUOTES); ?>"
                     onclick="openRoomModal(this)">
-                    View Room Details &amp; Amenities
+                    Room details
                 </button>
             </div>
         </div>
@@ -100,20 +88,9 @@ $book_url      = 'book?' . http_build_query([
                 <span class="rate-plan-tag">Best Flexible Rate</span>
                 <h4 class="rate-name"><?php echo htmlspecialchars($label); ?></h4>
             </div>
-            <div class="rate-features">
-                <div class="rate-feature">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F6E4A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    Flexible cancellation
-                </div>
-                <div class="rate-feature">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9A5518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h18l-2 7H5L3 2z"/><path d="M5 9l-1 11h16l-1-11"/><line x1="12" y1="13" x2="12" y2="18"/><line x1="9.5" y1="13" x2="9.5" y2="18"/><line x1="14.5" y1="13" x2="14.5" y2="18"/></svg>
-                    <?php echo $has_breakfast ? 'Breakfast included' : 'No breakfast included'; ?>
-                </div>
-            </div>
             <div class="rate-pricing">
                 <div class="rate-from-label">From</div>
-                <div class="rate-price-main">&#8369;<?php echo number_format($price, 2); ?></div>
-                <div class="rate-price-sub">per night &middot; includes up to <?php echo (int)$capacity; ?> adults</div>
+                <div class="rate-price-main">&#8369;<?php echo number_format($price, 2); ?> <span class="rate-price-unit">/ night</span></div>
                 <div class="rate-price-note">All taxes &amp; fees included</div>
             </div>
             <div class="rate-actions-box">

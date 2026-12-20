@@ -1,4 +1,14 @@
         <!-- Hero Stage -->
+        <template id="guest-island-title">
+            <div class="island-title">
+                <svg viewBox="0 0 86 56" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7" aria-hidden="true">
+                    <path d="M7 39 Q15 35 25 39 T43 39 T61 39 T79 39 M16 46 Q20 44 26 46 T43 46 T60 46 T71 46 M30 53Q36 55 43 53T57 53 M24 34a19 19 0 0 1 38 0 M43 1v8 M31 4l3 7 M19 11l6 6 M12 22l8 3 M8 32h9 M55 4l-3 7 M67 11l-6 6 M74 22l-8 3 M78 32h-9"/>
+                </svg>
+                Santa Fe
+                <strong>Beach Club</strong>
+                <span>Bantayan Island, Cebu</span>
+            </div>
+        </template>
         <section class="home-hero" aria-labelledby="home-hero-title">
             <div class="hero-bg-slider" aria-hidden="true">
                 <div class="hero-bg-slide is-active" data-caption="Beachfront Club at Dusk" style="background-image: url('assets/hero-slide-1-hd.png?v=<?php echo (int)@filemtime(__DIR__ . '/../../assets/hero-slide-1-hd.png'); ?>');"></div>
@@ -31,8 +41,7 @@
                     <?php endif; ?>
 
                     <div class="home-hero-actions">
-                        <a href="rooms#room-choice" class="home-btn-primary">Browse Accommodations <span aria-hidden="true">&rarr;</span></a>
-                        <a href="gallery" class="home-btn-hero-ghost">Explore Gallery</a>
+                        <a href="rooms#room-choice" class="home-btn-hero-ghost">Browse Accommodations <span aria-hidden="true">&rarr;</span></a>
                     </div>
                 </div>
 

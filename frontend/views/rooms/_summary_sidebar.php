@@ -52,9 +52,12 @@
 
     <!-- Mobile Sticky Booking Bar -->
     <div class="mobile-book-bar" id="mobile-book-bar">
-        <div class="mobile-book-bar-info">
+        <a href="#booking-sidebar" class="mobile-book-bar-info">
             <div class="mobile-book-bar-count" id="mobile-bar-count">1 room selected</div>
-            <div class="mobile-book-bar-total" id="mobile-bar-total">&#8369; 0.00</div>
-        </div>
+            <div class="mobile-book-bar-total-row">
+                <span class="mobile-book-bar-total" id="mobile-bar-total">&#8369; 0.00</span>
+                <span class="mobile-book-bar-summary-link">Summary</span>
+            </div>
+        </a>
         <button class="mobile-book-bar-btn" onclick="proceedToBook()">Book Now &rarr;</button>
     </div>

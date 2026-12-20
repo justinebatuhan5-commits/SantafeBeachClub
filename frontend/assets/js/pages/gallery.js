@@ -30,8 +30,6 @@
     const stage = document.getElementById('lightboxStage');
 
     let index = 0;
-    let opener = null;
-    let previousOverflow = '';
     let touchStartX = null;
 
     function showPhoto(next) {
@@ -54,25 +52,22 @@
         });
     }
 
-    function openAt(startIndex, triggerEl) {
-        opener = triggerEl || cards[startIndex] || null;
+    function openAt(startIndex) {
         showPhoto(startIndex);
-        previousOverflow = document.body.style.overflow;
         if (!viewer.open) {
             viewer.showModal();
         }
-        document.body.style.overflow = 'hidden';
     }
 
     cards.forEach(function (card, i) {
         card.addEventListener('click', function () {
-            openAt(i, card);
+            openAt(i);
         });
     });
 
     if (slideshowBtn) {
         slideshowBtn.addEventListener('click', function () {
-            openAt(0, slideshowBtn);
+            openAt(0);
         });
     }
 
@@ -119,19 +114,24 @@
         }, { passive: true });
     }
 
-    viewer.addEventListener('click', function (event) {
-        const bounds = viewer.getBoundingClientRect();
-        if (
-            event.target === viewer &&
-            (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)
-        ) {
-            viewer.close();
-        }
-    });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = function (e) {
+            const bounds = viewer.getBoundingClientRect();
+            return e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom;
+        };
+        let pressedOutside = false;
+        viewer.addEventListener('pointerdown', function (e) {
+            pressedOutside = outside(e);
+        });
+        viewer.addEventListener('pointerup', function (e) {
+            if (pressedOutside && outside(e)) {
+                viewer.close();
+            }
+            pressedOutside = false;
+        });
+    }
 
     viewer.addEventListener('close', function () {
-        document.body.style.overflow = previousOverflow;
         image.removeAttribute('src');
-        if (opener) opener.focus({ preventScroll: true });
     });
 })();

@@ -45,7 +45,6 @@ $SF_BASE_URL = $_sf_scheme . "://" . $_sf_host . $_sf_dir;
         <main class="rooms-main">
             <div class="room-tabs-bar">
                 <div class="room-tabs-inner" role="group" aria-label="Browse room categories">
-                    <a href="#booking-sidebar" class="room-tab rooms-summary-shortcut">Booking Summary</a>
                     <button class="room-tab room-tab--active" type="button" aria-pressed="true" data-tab="recommended" onclick="switchTab('recommended', this)">
                         Recommended stays
                         <?php if (!empty($recommended_by_type)): ?><span class="room-tab-count"><?php echo count($recommended_by_type); ?></span><?php endif; ?>
@@ -56,6 +55,13 @@ $SF_BASE_URL = $_sf_scheme . "://" . $_sf_host . $_sf_dir;
                         <?php if ($other_total_count > 0): ?><span class="room-tab-count"><?php echo $other_total_count; ?></span><?php endif; ?>
                     </button>
                 </div>
+                <a href="#booking-sidebar" class="rooms-summary-shortcut" id="rooms-summary-shortcut">
+                    <span class="rooms-summary-shortcut-label">Booking Summary</span>
+                    <span class="rooms-summary-shortcut-meta">
+                        <span class="rooms-summary-shortcut-total" id="rooms-summary-shortcut-total">&#8369; 0.00</span>
+                        <span class="rooms-summary-shortcut-arrow" aria-hidden="true">&darr;</span>
+                    </span>
+                </a>
             </div>
 
             <!-- RECOMMENDED TAB -->

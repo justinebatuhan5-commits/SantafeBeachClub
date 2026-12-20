@@ -1317,6 +1317,23 @@ body.rooms-page select.be-select::picker-icon {
     color: var(--rooms-eyebrow);
 }
 
+.rate-quick-meta {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--rooms-espresso);
+    line-height: 1.35;
+}
+
+.rate-meta-sep {
+    color: var(--rooms-accent);
+    font-weight: 700;
+}
+
 .rate-comparison {
     margin: 0;
     display: grid;
@@ -1493,6 +1510,14 @@ body.rooms-page select.be-select::picker-icon {
     line-height: 1.1;
 }
 
+.rate-price-unit {
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rooms-muted);
+    white-space: nowrap;
+}
+
 .rate-price-sub {
     margin-top: 4px;
     font-size: 12px;
@@ -1617,6 +1642,13 @@ body.rooms-page select.rate-room-select:focus {
 
 .rate-extra-panel--open {
     display: block;
+}
+
+.rate-card > .rate-extra-panel {
+    grid-column: 1 / -1;
+    padding: 14px 22px 18px;
+    background: var(--rooms-surface);
+    border-top: 1px dashed var(--rooms-border);
 }
 
 .rate-extra-card {
@@ -2237,6 +2269,26 @@ body.rooms-page select.rate-extra-select::picker-icon {
 
 .mobile-book-bar-info {
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.mobile-book-bar-total-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.mobile-book-bar-summary-link {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rooms-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .mobile-book-bar-count {
@@ -2879,6 +2931,10 @@ body.rooms-page select.rate-extra-select::picker-icon {
         padding-bottom: 84px;
     }
 
+    html.has-mobile-bar {
+        scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+
     html body.rooms-page.has-mobile-bar #sfbcChatWidget {
         bottom: 88px !important;
     }
@@ -2889,16 +2945,52 @@ body.rooms-page select.rate-extra-select::picker-icon {
 }
 
 @media (max-width: 1024px) {
+    .room-tabs-bar {
+        overflow-x: visible;
+        padding: 0;
+    }
+
+    .room-tabs-inner {
+        padding: 0 18px;
+        gap: 22px;
+        min-width: 0;
+        width: 100%;
+    }
+
     .rooms-summary-shortcut {
-        display: inline-flex;
+        display: flex;
         align-items: center;
-        order: 3;
-        margin-left: auto;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
         min-height: 44px;
-        color: #7C533C;
+        padding: 10px 18px;
+        border-top: 1px solid var(--rooms-border-soft);
+        background: var(--rooms-surface-alt);
+        color: var(--rooms-primary-dark);
+        font-size: 13px;
         font-weight: 600;
         text-decoration: none;
+        border-radius: 0 0 15px 15px;
+    }
+
+    .rooms-summary-shortcut--active {
+        background: #F4ECE1;
+        color: var(--rooms-espresso);
+    }
+
+    .rooms-summary-shortcut-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 700;
+        color: var(--rooms-primary);
         white-space: nowrap;
+    }
+
+    .rooms-summary-shortcut-arrow {
+        font-size: 14px;
+        line-height: 1;
     }
 
     #booking-sidebar,
@@ -2993,22 +3085,135 @@ body.rooms-page select.rate-extra-select::picker-icon {
         padding: 6px;
     }
 
-    .rate-card-left {
-        grid-template-columns: minmax(0, 1fr);
+    .rts-header {
+        padding: 14px 16px;
+    }
+
+    .rts-title {
+        font-size: 21px;
+    }
+
+    .rate-card,
+    .rate-card--unavailable {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .rate-card-left,
+    .rate-info {
+        display: contents;
     }
 
     .rate-photo {
-        min-height: 224px;
+        order: 1;
+        min-height: 192px;
+        aspect-ratio: 16 / 10;
     }
 
-    .rate-info,
+    .rate-details-label {
+        display: none;
+    }
+
+    .rate-quick-meta {
+        order: 2;
+        padding: 12px 16px 10px;
+        background: var(--rooms-surface);
+        border-bottom: 1px solid var(--rooms-border-soft);
+        font-size: 13px;
+        flex-wrap: nowrap;
+        overflow-wrap: break-word;
+    }
+
     .rate-card-right {
-        padding: 18px;
+        order: 3;
+        padding: 14px 16px 16px;
+        gap: 12px;
+        border-top: 0;
+        background: var(--rooms-surface);
+    }
+
+    .rate-card-right .rate-name-wrap,
+    .rate-card-right--unavailable .rate-name {
+        display: none;
+    }
+
+    .rate-pricing {
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    .rate-price-main {
+        font-size: 25px;
+    }
+
+    .rate-actions-box {
+        padding: 10px;
+    }
+
+    .rate-card > .rate-extra-panel {
+        order: 4;
+        padding: 12px 16px 14px;
+    }
+
+    .rate-comparison {
+        order: 5;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 12px 16px;
+        background: var(--rooms-surface-alt);
+        border-top: 1px solid var(--rooms-border-soft);
+    }
+
+    .rate-comparison > div {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 5px;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .rate-comparison dt {
+        font-size: 12px;
+    }
+
+    .rate-comparison dt::after {
+        content: ":";
+    }
+
+    .rate-comparison dd {
+        font-size: 12.5px;
+    }
+
+    .btn-view-room-info {
+        order: 6;
+        width: calc(100% - 32px);
+        margin: 12px 16px 16px;
+        min-height: 44px;
     }
 
     .room-tabs-bar {
-        padding: 0 14px;
+        padding: 0;
         border-radius: 14px;
+    }
+
+    .room-tabs-inner {
+        padding: 0 12px;
+        gap: 14px;
+        justify-content: space-between;
+    }
+
+    .room-tab {
+        font-size: 13px;
+        padding: 12px 2px;
+        gap: 6px;
+        min-height: 44px;
+    }
+
+    .rooms-summary-shortcut {
+        padding: 10px 12px;
+        font-size: 12.5px;
+        border-radius: 0 0 13px 13px;
     }
 
     .room-modal-body {
@@ -3057,9 +3262,27 @@ body.rooms-page select.rate-extra-select::picker-icon {
         grid-template-columns: auto 1fr;
     }
 
-    .rate-comparison > div {
-        grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1fr);
+    .rate-quick-meta {
+        font-size: 12.5px;
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+
+    .room-tabs-inner {
+        padding: 0 10px;
         gap: 8px;
+    }
+
+    .room-tab {
+        font-size: 12.5px;
+        gap: 5px;
+    }
+
+    .room-tab-count {
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        font-size: 10.5px;
     }
 
     .rate-date-strip {

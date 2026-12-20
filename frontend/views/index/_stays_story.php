@@ -106,7 +106,7 @@
                     <h2 class="home-section-heading" id="moments-heading">Captured Along the Shore</h2>
                     <p class="home-section-lead">Glimpses of golden horizons, calm coastal mornings, and our shoreline club in Santa Fe.</p>
                 </div>
-                <a href="gallery" class="home-btn-outline">Open Full Gallery <span aria-hidden="true">&rarr;</span></a>
+                <a href="gallery" class="home-btn-outline">Explore Gallery <span aria-hidden="true">&rarr;</span></a>
             </div>
 
             <div class="home-gallery-viewport">
@@ -126,6 +126,7 @@
             </div>
         </section>
 
+        <?php if (!empty($reviews_list)): ?>
         <!-- Guest Reviews -->
         <section class="home-shell home-reviews" id="guest-reviews" aria-labelledby="reviews-heading">
             <div class="home-section-header">
@@ -139,47 +140,37 @@
                 </button>
             </div>
 
-            <?php if (empty($reviews_list)): ?>
-                <div class="home-reviews-empty">
-                    <div class="home-reviews-empty-icon" aria-hidden="true">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                    </div>
-                    <h3>No Guest Reviews Yet</h3>
-                    <p>Be the first to share your stay experience at Santa Fe Beach Club.</p>
-                    <button type="button" class="home-btn-primary" onclick="openReviewModal()">Write the First Review</button>
-                </div>
-            <?php else: ?>
-                <div class="home-reviews-grid">
-                    <?php foreach ($reviews_list as $rev):
-                        $rating_val = max(1, min(5, (int)$rev['rating']));
-                        $stars_html = str_repeat('<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>', $rating_val)
-                            . str_repeat('<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="opacity:.4;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>', 5 - $rating_val);
-                        $name_parts = explode(' ', trim($rev['guest_name']));
-                        $initials = '';
-                        foreach ($name_parts as $p) {
-                            if (!empty($p)) {
-                                $initials .= strtoupper(mb_substr($p, 0, 1));
-                            }
+            <div class="home-reviews-grid">
+                <?php foreach ($reviews_list as $rev):
+                    $rating_val = max(1, min(5, (int)$rev['rating']));
+                    $stars_html = str_repeat('<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>', $rating_val)
+                        . str_repeat('<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="opacity:.4;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>', 5 - $rating_val);
+                    $name_parts = explode(' ', trim($rev['guest_name']));
+                    $initials = '';
+                    foreach ($name_parts as $p) {
+                        if (!empty($p)) {
+                            $initials .= strtoupper(mb_substr($p, 0, 1));
                         }
-                        $initials = substr($initials, 0, 2) ?: 'G';
-                    ?>
-                    <article class="home-review-card">
+                    }
+                    $initials = substr($initials, 0, 2) ?: 'G';
+                ?>
+                <article class="home-review-card">
+                    <div>
+                        <div class="home-review-stars" aria-label="<?php echo (int)$rating_val; ?> out of 5 stars"><?php echo $stars_html; ?></div>
+                        <p class="home-review-quote">&ldquo;<?php echo htmlspecialchars($rev['review_text'], ENT_QUOTES, 'UTF-8'); ?>&rdquo;</p>
+                    </div>
+                    <div class="home-review-author">
+                        <div class="home-review-avatar" aria-hidden="true"><?php echo htmlspecialchars($initials, ENT_QUOTES, 'UTF-8'); ?></div>
                         <div>
-                            <div class="home-review-stars" aria-label="<?php echo (int)$rating_val; ?> out of 5 stars"><?php echo $stars_html; ?></div>
-                            <p class="home-review-quote">&ldquo;<?php echo htmlspecialchars($rev['review_text'], ENT_QUOTES, 'UTF-8'); ?>&rdquo;</p>
+                            <strong><?php echo htmlspecialchars($rev['guest_name'], ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <span><?php echo htmlspecialchars($rev['guest_location'] ?: 'Verified Guest', ENT_QUOTES, 'UTF-8'); ?></span>
                         </div>
-                        <div class="home-review-author">
-                            <div class="home-review-avatar" aria-hidden="true"><?php echo htmlspecialchars($initials, ENT_QUOTES, 'UTF-8'); ?></div>
-                            <div>
-                                <strong><?php echo htmlspecialchars($rev['guest_name'], ENT_QUOTES, 'UTF-8'); ?></strong>
-                                <span><?php echo htmlspecialchars($rev['guest_location'] ?: 'Verified Guest', ENT_QUOTES, 'UTF-8'); ?></span>
-                            </div>
-                        </div>
-                    </article>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
+                    </div>
+                </article>
+                <?php endforeach; ?>
+            </div>
         </section>
+        <?php endif; ?>
 
         <!-- Closing Reservation CTA -->
         <section class="home-shell home-cta" aria-labelledby="home-cta-title">
@@ -187,6 +178,9 @@
                 <span class="home-eyebrow">Plan Your Escape</span>
                 <h2 id="home-cta-title">Ready to wake up beside Pantalan Beach?</h2>
                 <p>Compare room categories, check real-time availability, or view your active reservation.</p>
+                <?php if (empty($reviews_list)): ?>
+                <p class="home-review-prompt">Stayed with us before? <button type="button" class="home-review-inline-link" onclick="openReviewModal()">Leave a review</button></p>
+                <?php endif; ?>
             </div>
             <div class="home-cta-actions">
                 <a href="rooms#room-choice" class="home-btn-primary">Choose Your Room <span aria-hidden="true">&rarr;</span></a>

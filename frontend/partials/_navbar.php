@@ -41,4 +41,5 @@ $nav_base = $nav_base ?? '';
         </button>
     </div>
 </header>
+<?php if ($active_nav !== 'my_booking') require __DIR__ . '/_mobile_guest.php'; ?>
 <script src="<?php echo htmlspecialchars($nav_base . 'assets/js/navbar.js', ENT_QUOTES, 'UTF-8'); ?>?v=<?php echo (int) filemtime(__DIR__ . '/../assets/js/navbar.js'); ?>" defer></script>

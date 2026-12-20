@@ -74,18 +74,18 @@
                             data-date="<?php echo htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8'); ?>"
                             aria-label="Enlarge photograph <?php echo (int) ($idx + 1); ?> of <?php echo (int) $photoTotal; ?> (<?php echo htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8'); ?>)"
                             aria-haspopup="dialog">
-                        <img src="<?php echo htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8'); ?>"
-                             alt="Santa Fe Beach Club photograph <?php echo (int) ($idx + 1); ?>"
-                             loading="<?php echo $idx < 5 ? 'eager' : 'lazy'; ?>">
-                        <span class="photo-card-overlay" aria-hidden="true">
-                            <span class="photo-card-meta">
-                                <span class="photo-card-index"><?php echo htmlspecialchars($frameLabel, ENT_QUOTES, 'UTF-8'); ?></span>
-                                <span class="photo-card-date"><?php echo htmlspecialchars($shortDate, ENT_QUOTES, 'UTF-8'); ?></span>
+                        <span class="photo-card-frame">
+                            <img src="<?php echo htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8'); ?>"
+                                 alt="Santa Fe Beach Club photograph <?php echo (int) ($idx + 1); ?>"
+                                 loading="<?php echo $idx < 5 ? 'eager' : 'lazy'; ?>"
+                                 decoding="async">
+                            <span class="photo-card-zoom" aria-hidden="true">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                             </span>
-                            <span class="photo-card-expand">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                                View
-                            </span>
+                        </span>
+                        <span class="photo-card-caption" aria-hidden="true">
+                            <span class="photo-card-index"><?php echo htmlspecialchars($frameLabel, ENT_QUOTES, 'UTF-8'); ?></span>
+                            <span class="photo-card-date"><?php echo htmlspecialchars($shortDate, ENT_QUOTES, 'UTF-8'); ?></span>
                         </span>
                     </button>
                     <?php endforeach; ?>

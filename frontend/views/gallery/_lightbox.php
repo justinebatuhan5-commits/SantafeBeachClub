@@ -1,10 +1,10 @@
 <?php if ($photoTotal > 0): ?>
-<dialog class="gallery-lightbox" aria-labelledby="lightbox-title" aria-modal="true">
+<dialog class="gallery-lightbox" closedby="any" aria-labelledby="lightbox-title">
     <div class="lightbox-toolbar">
         <div class="lightbox-heading">
             <span class="lightbox-kicker">Santa Fe Beach Club</span>
             <div class="lightbox-title-row">
-                <h2 id="lightbox-title" class="lightbox-counter" aria-live="polite">Photo 1 of <?php echo (int) $photoTotal; ?></h2>
+                <h1 id="lightbox-title" class="lightbox-counter" aria-live="polite">Photo 1 of <?php echo (int) $photoTotal; ?></h1>
                 <span class="lightbox-date" id="lightbox-date"></span>
             </div>
         </div>
