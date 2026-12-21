@@ -249,4 +249,4 @@ window.SFBC_HEADER_CONFIG = <?php echo json_encode([
 <script src="<?php echo $base_url ?? ''; ?>assets/js/components/page-header.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/components/page-header.js'); ?>"></script>
 
 <!-- Inactivity Auto-Logout Timer (15-min timeout with 60-sec warning modal) -->
-<script src="assets/js/inactivity-timer.js" defer></script>
+<script src="assets/js/inactivity-timer.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/inactivity-timer.js'); ?>" defer></script>

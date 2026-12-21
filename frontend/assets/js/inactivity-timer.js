@@ -426,8 +426,9 @@
             keys.forEach(function (k) { sessionStorage.removeItem(k); });
         } catch (e) {}
         localStorage.setItem(LOGOUT_FLAG_KEY, Date.now().toString());
-        // Clean session and redirect to login page with timeout notice
-        window.location.href = 'logout.php?timeout=1';
+        // Clean session and redirect to the matching login page with timeout notice
+        const portal = getRole() === 'admin' ? 'admin' : 'staff';
+        window.location.href = 'logout.php?timeout=1&portal=' + portal;
     }
 
     // Heartbeat check every 1 second
