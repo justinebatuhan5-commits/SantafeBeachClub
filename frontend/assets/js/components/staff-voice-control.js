@@ -1628,6 +1628,11 @@
                     this.playbackWorklet.port.onmessage = (e) => {
                         const msg = e.data || {};
                         if (msg.type === 'playing') {
+                            this._workletVerified = true;
+                            if (this._workletWatchdog) {
+                                clearTimeout(this._workletWatchdog);
+                                this._workletWatchdog = null;
+                            }
                             this.isWorkletPlaying = true;
                         } else if (msg.type === 'drained') {
                             this.isWorkletPlaying = false;
@@ -1775,14 +1780,40 @@
                 this._setState('speaking', 'Speaking...', 'Speak up or tap the orb to interrupt');
             }
 
-            if (this.playbackWorklet && this.playbackWorklet.port) {
+            // If AudioWorklet is available and has not stalled, use it; otherwise fall back to
+            // standard AudioBufferSourceNode playback which works reliably on all browsers/devices.
+            if (this.playbackWorklet && this.playbackWorklet.port && !this._workletStalled) {
                 const copy = new Int16Array(int16.length);
                 copy.set(int16);
                 this.isWorkletPlaying = true;
                 this.playbackWorklet.port.postMessage({ type: 'pcm', buffer: copy.buffer }, [copy.buffer]);
+
+                // Watchdog: if the worklet never reports 'playing' within 700ms (e.g. worklet thread
+                // stalled or muted on this browser/driver), automatically switch to AudioBufferSourceNode.
+                if (!this._workletVerified && !this._workletWatchdog) {
+                    this._workletWatchdog = setTimeout(() => {
+                        this._workletWatchdog = null;
+                        if (!this._workletVerified && this.playbackWorklet) {
+                            this._workletStalled = true;
+                            try { this.playbackWorklet.disconnect(); } catch {}
+                            this.playbackWorklet = null;
+                            this.isWorkletPlaying = false;
+                            // Replay this chunk immediately via AudioBufferSourceNode so audio starts right away.
+                            this._playPcmViaBufferSource(int16);
+                        }
+                    }, 700);
+                }
                 return;
             }
 
+            this._playPcmViaBufferSource(int16);
+        }
+
+        _playPcmViaBufferSource(int16) {
+            if (!this.playbackCtx || !this.playbackGain || !int16 || int16.length === 0) return;
+            if (this.playbackCtx.state === 'suspended') {
+                this.playbackCtx.resume().catch(() => {});
+            }
             const float32 = new Float32Array(int16.length);
             for (let i = 0; i < int16.length; i++) {
                 float32[i] = int16[i] / 32768;
@@ -1795,7 +1826,7 @@
             src.connect(this.playbackGain);
 
             const now = this.playbackCtx.currentTime;
-            if (this.nextPlayTime <= now) this.nextPlayTime = now + 0.24;
+            if (this.nextPlayTime <= now) this.nextPlayTime = now + 0.08;
             src.start(this.nextPlayTime);
             this.nextPlayTime += audioBuffer.duration;
             this.activeAudioSources.add(src);
