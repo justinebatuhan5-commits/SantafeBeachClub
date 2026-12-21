@@ -54,29 +54,52 @@ if (!empty($_SESSION['pin_pending_admin_id']) && (!isset($_SESSION['admin_logged
     exit;
 }
 
+$sfbcResolveLoginDest = static function (): string {
+    $source = (string)($_SESSION['login_source'] ?? '');
+    if ($source === 'admin') {
+        return 'admin_login';
+    }
+    if ($source === 'reception' || $source === 'staff') {
+        return 'staff_login';
+    }
+    if (($_SESSION['admin_role'] ?? '') === 'admin') {
+        return 'admin_login';
+    }
+    $scriptBase = strtolower(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
+    if (strpos($scriptBase, 'admin_') === 0) {
+        return 'admin_login';
+    }
+    if (($_COOKIE['sfbc_login_portal'] ?? '') === 'admin') {
+        return 'admin_login';
+    }
+    return 'staff_login';
+};
+
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+    $loginDest = $sfbcResolveLoginDest();
     if ($is_api_request) {
         http_response_code(401);
         header('Content-Type: application/json');
-        echo json_encode(['success' => false, 'error' => 'Authentication required', 'redirect' => 'staff_login']);
+        echo json_encode(['success' => false, 'error' => 'Authentication required', 'redirect' => $loginDest]);
         exit;
     }
-    header('Location: staff_login');
+    header('Location: ' . $loginDest);
     exit;
 }
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/admin_session_helper.php';
 if (!admin_session_validate($conn)) {
+    $loginDest = $sfbcResolveLoginDest();
     session_unset();
     session_destroy();
     if ($is_api_request) {
         http_response_code(401);
         header('Content-Type: application/json');
-        echo json_encode(['success' => false, 'error' => 'This session was signed out remotely.', 'redirect' => 'staff_login']);
+        echo json_encode(['success' => false, 'error' => 'This session was signed out remotely.', 'redirect' => $loginDest]);
         exit;
     }
-    header('Location: staff_login?revoked=1');
+    header('Location: ' . $loginDest . '?revoked=1');
     exit;
 }
 

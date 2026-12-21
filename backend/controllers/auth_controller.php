@@ -172,6 +172,7 @@ function sfbc_handle_portal_login_page(mysqli $conn, string $portal): array
                                         $_SESSION['pin_pending_admin_usertype'] = $cfg['userType'];
                                         $_SESSION['pin_mode']                   = 'login';
                                         $_SESSION['login_source']               = $cfg['loginSource'];
+                                        sfbc_set_login_portal_cookie($cfg['loginSource']);
 
                                         RateLimiter::clearFailedLogins($conn, (int)$row['id'], $table);
                                         SecurityLogger::log($conn, 'MFA_PIN_REQUIRED', "Trusted device requires 6-digit security PIN ({$cfg['userType']})", SecurityLogger::LEVEL_INFO, $username);
@@ -193,8 +194,10 @@ function sfbc_handle_portal_login_page(mysqli $conn, string $portal): array
                                     $_SESSION['admin_logged_in']    = true;
                                     $_SESSION['admin_username']     = $username;
                                     $_SESSION['admin_role']         = $cfg['role'];
+                                    $_SESSION['login_source']       = $cfg['loginSource'];
                                     $_SESSION['session_start_time'] = time();
                                     $_SESSION['last_activity']      = time();
+                                    sfbc_set_login_portal_cookie($cfg['loginSource']);
                                     admin_session_register($conn, (int)$row['id'], $cfg['userType'], $username);
 
                                     remember_trusted_device((int)$row['id'], $cfg['userType'], $conn);
@@ -235,6 +238,7 @@ function sfbc_handle_portal_login_page(mysqli $conn, string $portal): array
                                 $_SESSION['mfa_pending_email_hint']     = substr($adminEmail, 0, 3) . '***' . strstr($adminEmail, '@');
                                 $_SESSION['otp_sent_at']                = time();
                                 $_SESSION['login_source']               = $cfg['loginSource'];
+                                sfbc_set_login_portal_cookie($cfg['loginSource']);
 
                                 RateLimiter::clearFailedLogins($conn, (int)$row['id'], $table);
                                 SecurityLogger::log($conn, 'MFA_OTP_SENT', $cfg['mfaLogEvent'], SecurityLogger::LEVEL_INFO, $username);
@@ -279,6 +283,24 @@ function sfbc_handle_portal_login_page(mysqli $conn, string $portal): array
     return compact('error', 'isStaffPortalLocked', 'staffPortalLockMsg');
 }
 
+function sfbc_set_login_portal_cookie(string $loginSource): void
+{
+    if (headers_sent()) {
+        return;
+    }
+    $portal = ($loginSource === 'admin') ? 'admin' : 'staff';
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? 80) == 443)
+        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    setcookie('sfbc_login_portal', $portal, [
+        'expires'  => time() + (86400 * 30),
+        'path'     => '/',
+        'secure'   => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
 function sfbc_handle_verify_otp_page(mysqli $conn): array
 {
     if (isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
@@ -287,7 +309,8 @@ function sfbc_handle_verify_otp_page(mysqli $conn): array
         exit;
     }
 
-    $loginSource = $_SESSION['login_source'] ?? (($_SESSION['mfa_pending_admin_role'] ?? '') === 'admin' ? 'admin' : 'staff');
+    $loginSource = $_SESSION['login_source']
+        ?? (($_SESSION['mfa_pending_admin_role'] ?? '') === 'admin' ? 'admin' : ($_COOKIE['sfbc_login_portal'] ?? 'staff'));
     $loginPage   = ($loginSource === 'admin') ? 'admin_login' : 'staff_login';
 
     if (!isset($_SESSION['mfa_pending_admin_id'])) {
@@ -661,7 +684,7 @@ function sfbc_handle_verify_pin_page(mysqli $conn): array
     }
 
     if (!$isUnlockMode && !$isLoginMode) {
-        $src = $_SESSION['login_source'] ?? 'staff';
+        $src = $_SESSION['login_source'] ?? ($_COOKIE['sfbc_login_portal'] ?? 'staff');
         header('Location: ' . ($src === 'admin' ? 'admin_login' : 'staff_login'));
         exit;
     }
