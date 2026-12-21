@@ -350,7 +350,7 @@ function sf_staff_voice_mint_ephemeral_token(
                 'realtimeInputConfig' => [
                     'automaticActivityDetection' => [
                         'disabled'                 => false,
-                        'startOfSpeechSensitivity' => 'START_SENSITIVITY_LOW',
+                        'startOfSpeechSensitivity' => 'START_SENSITIVITY_HIGH',
                         'endOfSpeechSensitivity'   => 'END_SENSITIVITY_HIGH',
                         'prefixPaddingMs'          => 200,
                         'silenceDurationMs'        => 550,

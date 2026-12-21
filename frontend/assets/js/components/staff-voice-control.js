@@ -562,7 +562,7 @@
             this.captureScriptNode = null;
             this.captureSilentGain = null;
 
-            // Web Audio Playback (24kHz Gapless Ring-Buffered)
+            // Web Audio Playback (24kHz Gapless Native AudioBufferSourceNode)
             this.playbackCtx = null;
             this.playbackGain = null;
             this.playbackTone = null;
@@ -572,6 +572,7 @@
             this.activeAudioSources = new Set();
             this.nextPlayTime = 0;
             this.playbackEndTimer = null;
+            this.playbackLoggedThisTurn = false;
             this.meterRafId = null;
             this.bargeInFrames = 0;
 
@@ -759,6 +760,16 @@
         }
 
         _bindEvents() {
+            document.addEventListener('pointerdown', () => {
+                if (this.playbackCtx && this.playbackCtx.state === 'suspended') {
+                    this.playbackCtx.resume().then(() => {
+                        if (this.playbackCtx && this.playbackCtx.state === 'running') {
+                            this._hideError();
+                        }
+                    }).catch(() => {});
+                }
+            }, { passive: true });
+
             document.addEventListener('keydown', (e) => {
                 if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v') {
                     e.preventDefault();
@@ -1508,7 +1519,6 @@
         async _ensureAudioPipelines() {
             const cfg = window.SFBC_STAFF_AI_CONFIG || {};
             const workletUrl = cfg.voiceWorkletUrl || 'assets/js/components/voice-audio-worklet.js';
-            const playbackWorkletUrl = cfg.voicePlaybackWorkletUrl || 'assets/js/components/voice-playback-worklet.js';
 
             if (!this.mediaStream) {
                 this.mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -1586,6 +1596,8 @@
                 this.captureScriptNode.connect(this.captureSilentGain);
             }
 
+            // Re-verify / initialize playback AudioContext AFTER getUserMedia() so Windows WASAPI /
+            // Bluetooth headsets that switch audio profiles on mic activation stay routed to the live speaker.
             if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
                 try {
                     this.playbackCtx = new AudioCtx({ latencyHint: 'playback' });
@@ -1594,56 +1606,30 @@
                 }
             }
             if (this.playbackCtx.state === 'suspended') {
-                await this.playbackCtx.resume();
+                try { await this.playbackCtx.resume(); } catch {}
             }
 
-            if (!this.playbackGain) {
-                this.playbackGain = this.playbackCtx.createGain();
-                this.playbackGain.gain.value = this.isSpeakerMuted ? 0 : 0.94;
-                this.playbackAnalyser = this.playbackCtx.createAnalyser();
-                this.playbackAnalyser.fftSize = 256;
-                this.playbackAnalyser.smoothingTimeConstant = 0.68;
+            this._ensurePlaybackGraph();
+        }
 
-                // Same subtle upper-midrange warmth EQ as AI Concierge
-                this.playbackTone = this.playbackCtx.createBiquadFilter();
-                this.playbackTone.type = 'peaking';
-                this.playbackTone.frequency.value = 2100;
-                this.playbackTone.Q.value = 1.4;
-                this.playbackTone.gain.value = -2;
-                this.playbackGain.connect(this.playbackTone);
-                this.playbackTone.connect(this.playbackAnalyser);
-                this.playbackAnalyser.connect(this.playbackCtx.destination);
-                this._applySpeakerGain();
-            }
+        _ensurePlaybackGraph() {
+            if (!this.playbackCtx || this.playbackGain) return;
+            this.playbackGain = this.playbackCtx.createGain();
+            this.playbackGain.gain.value = this.isSpeakerMuted ? 0 : 0.94;
+            this.playbackAnalyser = this.playbackCtx.createAnalyser();
+            this.playbackAnalyser.fftSize = 256;
+            this.playbackAnalyser.smoothingTimeConstant = 0.68;
 
-            if (!this.playbackWorklet && this.playbackCtx.audioWorklet && typeof this.playbackCtx.audioWorklet.addModule === 'function') {
-                try {
-                    await this.playbackCtx.audioWorklet.addModule(playbackWorkletUrl);
-                    this.playbackWorklet = new AudioWorkletNode(this.playbackCtx, 'sfbc-pcm-playback-processor', {
-                        numberOfInputs: 0,
-                        numberOfOutputs: 1,
-                        outputChannelCount: [1],
-                        processorOptions: { inputSampleRate: 24000 },
-                    });
-                    this.playbackWorklet.port.onmessage = (e) => {
-                        const msg = e.data || {};
-                        if (msg.type === 'playing') {
-                            this._workletVerified = true;
-                            if (this._workletWatchdog) {
-                                clearTimeout(this._workletWatchdog);
-                                this._workletWatchdog = null;
-                            }
-                            this.isWorkletPlaying = true;
-                        } else if (msg.type === 'drained') {
-                            this.isWorkletPlaying = false;
-                            this._onPlaybackDrained();
-                        }
-                    };
-                    this.playbackWorklet.connect(this.playbackGain);
-                } catch {
-                    this.playbackWorklet = null;
-                }
-            }
+            // Subtle upper-midrange warmth EQ
+            this.playbackTone = this.playbackCtx.createBiquadFilter();
+            this.playbackTone.type = 'peaking';
+            this.playbackTone.frequency.value = 2100;
+            this.playbackTone.Q.value = 1.4;
+            this.playbackTone.gain.value = -2;
+            this.playbackGain.connect(this.playbackTone);
+            this.playbackTone.connect(this.playbackAnalyser);
+            this.playbackAnalyser.connect(this.playbackCtx.destination);
+            this._applySpeakerGain();
         }
 
         _sendMicPcmChunk(arrayBuffer, rms) {
@@ -1651,8 +1637,8 @@
             if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 
             const level = Number(rms) || 0;
-            const speechStartThresh = Math.max(0.042, this.vadNoiseFloor * 2.2 + 0.018);
-            const speechHoldThresh = Math.max(0.028, this.vadNoiseFloor * 1.48 + 0.012);
+            const speechStartThresh = Math.max(0.025, this.vadNoiseFloor * 2.0 + 0.012);
+            const speechHoldThresh = Math.max(0.016, this.vadNoiseFloor * 1.4 + 0.008);
 
             if (this.vadAwaitingResponse) {
                 if (level > speechStartThresh * 1.35) {
@@ -1676,7 +1662,7 @@
             }
 
             // Smart Echo Gate while AI speaks (prevents laptop speaker self-interruption)
-            if (this.state === 'speaking' || this.isWorkletPlaying) {
+            if (this.state === 'speaking' || this.activeAudioSources.size > 0) {
                 const bargeInThresh = Math.max(0.15, this.vadNoiseFloor * 3.0 + 0.065);
                 if (level > bargeInThresh) {
                     this.bargeInFrames += 1;
@@ -1763,7 +1749,13 @@
         }
 
         _enqueuePcm24kAudio(base64Pcm) {
-            if (!this.playbackCtx || !this.playbackGain) return;
+            if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
+                this._primePlaybackContextSync();
+            }
+            if (!this.playbackCtx) return;
+            this._ensurePlaybackGraph();
+            if (!this.playbackGain) return;
+
             if (this.playbackCtx.state === 'suspended') {
                 this.playbackCtx.resume().catch(() => {});
             }
@@ -1777,35 +1769,27 @@
             }
 
             if (this.state !== 'speaking') {
+                this.playbackLoggedThisTurn = false;
                 this._setState('speaking', 'Speaking...', 'Speak up or tap the orb to interrupt');
             }
 
-            // If AudioWorklet is available and has not stalled, use it; otherwise fall back to
-            // standard AudioBufferSourceNode playback which works reliably on all browsers/devices.
-            if (this.playbackWorklet && this.playbackWorklet.port && !this._workletStalled) {
-                const copy = new Int16Array(int16.length);
-                copy.set(int16);
-                this.isWorkletPlaying = true;
-                this.playbackWorklet.port.postMessage({ type: 'pcm', buffer: copy.buffer }, [copy.buffer]);
-
-                // Watchdog: if the worklet never reports 'playing' within 700ms (e.g. worklet thread
-                // stalled or muted on this browser/driver), automatically switch to AudioBufferSourceNode.
-                if (!this._workletVerified && !this._workletWatchdog) {
-                    this._workletWatchdog = setTimeout(() => {
-                        this._workletWatchdog = null;
-                        if (!this._workletVerified && this.playbackWorklet) {
-                            this._workletStalled = true;
-                            try { this.playbackWorklet.disconnect(); } catch {}
-                            this.playbackWorklet = null;
-                            this.isWorkletPlaying = false;
-                            // Replay this chunk immediately via AudioBufferSourceNode so audio starts right away.
-                            this._playPcmViaBufferSource(int16);
-                        }
-                    }, 700);
+            if (!this.playbackLoggedThisTurn) {
+                this.playbackLoggedThisTurn = true;
+                try {
+                    console.info('[SFBC Staff Voice] Playing 24kHz audio', {
+                        ctxState: this.playbackCtx.state,
+                        sampleRate: this.playbackCtx.sampleRate,
+                        samples: int16.length,
+                        muted: this.isSpeakerMuted,
+                    });
+                } catch {}
+                if (this.playbackCtx.state === 'suspended') {
+                    this._showError('Browser paused audio output. Tap the orb or anywhere on the panel to enable sound.');
                 }
-                return;
             }
 
+            // Use native Web Audio AudioBufferSourceNode directly: runs on Chrome's native C++ mixer
+            // with built-in high-quality 24kHz -> hardware resampling and zero AudioWorklet stall risk.
             this._playPcmViaBufferSource(int16);
         }
 
@@ -1826,7 +1810,9 @@
             src.connect(this.playbackGain);
 
             const now = this.playbackCtx.currentTime;
-            if (this.nextPlayTime <= now) this.nextPlayTime = now + 0.08;
+            if (this.nextPlayTime <= now + 0.01) {
+                this.nextPlayTime = now + 0.12;
+            }
             src.start(this.nextPlayTime);
             this.nextPlayTime += audioBuffer.duration;
             this.activeAudioSources.add(src);
@@ -1983,7 +1969,7 @@
 
         _setWorkletMuted(muted) {
             if (this.captureWorklet && this.captureWorklet.port) {
-                try { this.captureWorklet.port.postMessage({ type: 'mute', muted: Boolean(muted) }); } catch {}
+                try { this.captureWorklet.port.postMessage({ type: 'mute', value: Boolean(muted), muted: Boolean(muted) }); } catch {}
             }
         }
 
@@ -2094,7 +2080,7 @@
             if (this.els.statusText && status !== undefined) this.els.statusText.textContent = status;
             if (this.els.statusSubtext && subtext !== undefined) this.els.statusSubtext.textContent = subtext;
             if (this.pillEls.status && status !== undefined) this.pillEls.status.textContent = status;
-            if (this.pillEls.caption && subtext !== undefined && (state === 'connecting' || state === 'idle' || state === 'muted' || state === 'error')) {
+            if (this.pillEls.caption && subtext !== undefined && (state === 'connecting' || state === 'listening' || state === 'processing' || state === 'idle' || state === 'muted' || state === 'error')) {
                 this.pillEls.caption.textContent = subtext;
             }
             if (this.orb && this.isOpen) this.orb.setState(state);

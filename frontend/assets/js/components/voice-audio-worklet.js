@@ -24,7 +24,7 @@ class SfbcPcmCaptureProcessor extends AudioWorkletProcessor {
         this.port.onmessage = (event) => {
             const msg = event.data || {};
             if (msg.type === 'mute') {
-                this.muted = Boolean(msg.value);
+                this.muted = Boolean(msg.value !== undefined ? msg.value : msg.muted);
                 if (this.muted) {
                     this.outIndex = 0;
                     this.rmsAcc = 0;
