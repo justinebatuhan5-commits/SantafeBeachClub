@@ -562,7 +562,7 @@
             this.captureScriptNode = null;
             this.captureSilentGain = null;
 
-            // Web Audio Playback (24kHz Gapless Native AudioBufferSourceNode)
+            // Web Audio Playback (24kHz Gapless Native AudioBufferSourceNode + HTMLAudio WAV fallback)
             this.playbackCtx = null;
             this.playbackGain = null;
             this.playbackTone = null;
@@ -573,6 +573,11 @@
             this.nextPlayTime = 0;
             this.playbackEndTimer = null;
             this.playbackLoggedThisTurn = false;
+            this.useHtmlAudioFallback = false;
+            this.clockWatchdogTimer = null;
+            this.pendingTurnPcmChunks = [];
+            this.activeHtmlAudio = null;
+            this.activeHtmlAudioUrl = null;
             this.meterRafId = null;
             this.bargeInFrames = 0;
 
@@ -971,10 +976,6 @@
 
             this._setState('connecting', isResume ? 'Reconnecting...' : 'Connecting...', 'Preparing microphone...');
 
-            // Unlock playback AudioContext synchronously inside the user-click gesture
-            // BEFORE awaiting getUserMedia() or worklet fetches so Chrome/Edge never leaves it suspended.
-            this._primePlaybackContextSync();
-
             try {
                 await this._ensureAudioPipelines();
             } catch (err) {
@@ -1224,7 +1225,13 @@
                     this.vadAwaitingResponse = false;
                     this._finalizeUserTranscript();
                     this._finalizeModelTranscript();
-                    if (this.playbackWorklet && this.playbackWorklet.port) {
+                    if (this.useHtmlAudioFallback) {
+                        if (!this.activeHtmlAudio && this.pendingTurnPcmChunks.length > 0) {
+                            this._playPendingChunksViaHtmlAudio();
+                        } else if (!this.activeHtmlAudio) {
+                            this._onPlaybackDrained();
+                        }
+                    } else if (this.playbackWorklet && this.playbackWorklet.port) {
                         try { this.playbackWorklet.port.postMessage({ type: 'flush' }); } catch {}
                     } else {
                         this._scheduleReturnToListeningAfterPlayback();
@@ -1596,19 +1603,15 @@
                 this.captureScriptNode.connect(this.captureSilentGain);
             }
 
-            // Re-verify / initialize playback AudioContext AFTER getUserMedia() so Windows WASAPI /
-            // Bluetooth headsets that switch audio profiles on mic activation stay routed to the live speaker.
-            if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
-                try {
-                    this.playbackCtx = new AudioCtx({ latencyHint: 'playback' });
-                } catch {
-                    this.playbackCtx = new AudioCtx();
-                }
-            }
-            if (this.playbackCtx.state === 'suspended') {
-                try { await this.playbackCtx.resume(); } catch {}
-            }
-
+            // Share the single active AudioContext created AFTER getUserMedia() for both capture
+            // and playback. On Windows WASAPI / Bluetooth headsets, opening a second AudioContext
+            // (or opening one before getUserMedia switches the audio profile) frequently results in
+            // silent output even while state === 'running'.
+            this.playbackCtx = this.captureCtx;
+            this.playbackGain = null;
+            this.playbackTone = null;
+            this.playbackAnalyser = null;
+            this.useHtmlAudioFallback = false;
             this._ensurePlaybackGraph();
         }
 
@@ -1770,8 +1773,13 @@
 
             if (this.state !== 'speaking') {
                 this.playbackLoggedThisTurn = false;
+                this.pendingTurnPcmChunks = [];
                 this._setState('speaking', 'Speaking...', 'Speak up or tap the orb to interrupt');
             }
+
+            // Buffer a copy of this turn's PCM so if Web Audio clock stalls we can seamlessly
+            // play it through a standard HTML5 <audio> WAV element.
+            this.pendingTurnPcmChunks.push(int16);
 
             if (!this.playbackLoggedThisTurn) {
                 this.playbackLoggedThisTurn = true;
@@ -1779,18 +1787,103 @@
                     console.info('[SFBC Staff Voice] Playing 24kHz audio', {
                         ctxState: this.playbackCtx.state,
                         sampleRate: this.playbackCtx.sampleRate,
+                        currentTime: this.playbackCtx.currentTime,
                         samples: int16.length,
                         muted: this.isSpeakerMuted,
+                        sharedCtx: this.playbackCtx === this.captureCtx,
                     });
                 } catch {}
                 if (this.playbackCtx.state === 'suspended') {
                     this._showError('Browser paused audio output. Tap the orb or anywhere on the panel to enable sound.');
                 }
+
+                // Watchdog: if AudioContext.currentTime does not advance within 350ms,
+                // automatically switch to HTML5 <audio> WAV playback.
+                if (!this.useHtmlAudioFallback && !this.clockWatchdogTimer) {
+                    const startClock = this.playbackCtx.currentTime;
+                    this.clockWatchdogTimer = setTimeout(() => {
+                        this.clockWatchdogTimer = null;
+                        if (this.playbackCtx && this.playbackCtx.currentTime <= startClock + 0.005 && this.pendingTurnPcmChunks.length > 0) {
+                            this.useHtmlAudioFallback = true;
+                            for (const src of this.activeAudioSources) {
+                                try { src.stop(); } catch {}
+                                try { src.disconnect(); } catch {}
+                            }
+                            this.activeAudioSources.clear();
+                            this._playPendingChunksViaHtmlAudio();
+                        }
+                    }, 350);
+                }
             }
 
-            // Use native Web Audio AudioBufferSourceNode directly: runs on Chrome's native C++ mixer
-            // with built-in high-quality 24kHz -> hardware resampling and zero AudioWorklet stall risk.
+            if (this.useHtmlAudioFallback) {
+                return;
+            }
+
+            // Use native Web Audio AudioBufferSourceNode directly on the shared post-mic AudioContext
             this._playPcmViaBufferSource(int16);
+        }
+
+        _encodePcm24kToWavBlob(chunks) {
+            let totalSamples = 0;
+            for (const c of chunks) totalSamples += c.length;
+            const dataBytes = totalSamples * 2;
+            const buf = new ArrayBuffer(44 + dataBytes);
+            const view = new DataView(buf);
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + dataBytes, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, 1, true); // Mono
+            view.setUint32(24, 24000, true); // 24kHz
+            view.setUint32(28, 24000 * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, dataBytes, true);
+            const out = new Int16Array(buf, 44, totalSamples);
+            let offset = 0;
+            for (const c of chunks) {
+                out.set(c, offset);
+                offset += c.length;
+            }
+            return new Blob([buf], { type: 'audio/wav' });
+        }
+
+        _playPendingChunksViaHtmlAudio() {
+            if (!this.pendingTurnPcmChunks.length || this.isSpeakerMuted) return;
+            const chunks = this.pendingTurnPcmChunks.slice();
+            this.pendingTurnPcmChunks = [];
+            this._stopHtmlAudioFallback();
+            const blob = this._encodePcm24kToWavBlob(chunks);
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.volume = 0.94;
+            this.activeHtmlAudio = audio;
+            this.activeHtmlAudioUrl = url;
+            audio.onended = () => {
+                this._stopHtmlAudioFallback();
+                if (this.pendingTurnPcmChunks.length > 0) {
+                    this._playPendingChunksViaHtmlAudio();
+                } else {
+                    this._onPlaybackDrained();
+                }
+            };
+            audio.play().catch(() => {});
+        }
+
+        _stopHtmlAudioFallback() {
+            if (this.activeHtmlAudio) {
+                try { this.activeHtmlAudio.pause(); } catch {}
+                this.activeHtmlAudio = null;
+            }
+            if (this.activeHtmlAudioUrl) {
+                try { URL.revokeObjectURL(this.activeHtmlAudioUrl); } catch {}
+                this.activeHtmlAudioUrl = null;
+            }
         }
 
         _playPcmViaBufferSource(int16) {
@@ -1856,6 +1949,12 @@
         interruptPlayback(notifyUser) {
             this.isWorkletPlaying = false;
             this.bargeInFrames = 0;
+            this.pendingTurnPcmChunks = [];
+            if (this.clockWatchdogTimer) {
+                clearTimeout(this.clockWatchdogTimer);
+                this.clockWatchdogTimer = null;
+            }
+            this._stopHtmlAudioFallback();
             if (this.playbackWorklet && this.playbackWorklet.port) {
                 try { this.playbackWorklet.port.postMessage({ type: 'clear' }); } catch {}
             }
@@ -2042,6 +2141,7 @@
                 try { this.captureSource.disconnect(); } catch {}
                 this.captureSource = null;
             }
+            const sameCtx = this.playbackCtx && this.playbackCtx === this.captureCtx;
             if (this.captureCtx) {
                 try { this.captureCtx.close(); } catch {}
                 this.captureCtx = null;
@@ -2055,7 +2155,9 @@
                 this.playbackWorklet = null;
             }
             if (this.playbackCtx) {
-                try { this.playbackCtx.close(); } catch {}
+                if (!sameCtx) {
+                    try { this.playbackCtx.close(); } catch {}
+                }
                 this.playbackCtx = null;
                 this.playbackGain = null;
                 this.playbackTone = null;
