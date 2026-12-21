@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sidebar = document.getElementById('appSidebar');
     const header = document.querySelector('header.page-header');
     const choice = document.getElementById('workspaceDesign');
-    if (!sidebar || !header || !choice) return;
+    if (!sidebar || !header) return;
     const key = 'sfbc.workspace.design';
     const bar = document.createElement('nav');
     bar.className = 'sf-bar';
@@ -99,9 +99,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const availability = document.querySelector('.dashboard-grid .card:last-child');
     const totals = document.createElement('div');
     totals.className = 'sf-totals';
-    function apply() {
-        root.dataset.design = choice.value;
-        if (choice.value === 'modern') {
+    function apply(mode) {
+        const nextMode = mode === 'classic' ? 'classic' : 'modern';
+        root.dataset.design = nextMode;
+        if (choice && choice.value !== nextMode) {
+            choice.value = nextMode;
+        }
+        if (nextMode === 'modern') {
             header.before(bar);
             move(sidebar.querySelector('.sidebar-search-wrap'), directory);
             move(pages, directory);
@@ -125,11 +129,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         document.dispatchEvent(new Event('sbc:design'));
     }
-    choice.value = root.dataset.design === 'classic' ? 'classic' : 'modern';
-    choice.addEventListener('change', () => {
-        try { localStorage.setItem(key, choice.value); } catch { /* Keep the current page usable. */ }
-        apply();
-        choice.focus();
-    });
-    apply();
+
+    const currentDesign = root.dataset.design === 'classic' ? 'classic' : 'modern';
+    window.sfbcSetWorkspaceDesign = function (value) {
+        const nextMode = value === 'classic' ? 'classic' : 'modern';
+        try { localStorage.setItem(key, nextMode); } catch { /* Keep the current page usable. */ }
+        apply(nextMode);
+        return nextMode;
+    };
+
+    if (choice) {
+        choice.value = currentDesign;
+        choice.addEventListener('change', () => {
+            window.sfbcSetWorkspaceDesign(choice.value);
+            choice.focus();
+        });
+    }
+    apply(currentDesign);
 });

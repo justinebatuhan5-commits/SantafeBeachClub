@@ -409,9 +409,14 @@
             }
             case 'design_modern':
             case 'design_classic': {
+                const targetDesign = action === 'design_modern' ? 'modern' : 'classic';
+                if (typeof window.sfbcSetWorkspaceDesign === 'function') {
+                    const applied = window.sfbcSetWorkspaceDesign(targetDesign);
+                    return { ok: true, message: 'Switched to ' + applied + ' design.' };
+                }
                 const choice = document.getElementById('workspaceDesign');
                 if (choice) {
-                    choice.value = action === 'design_modern' ? 'modern' : 'classic';
+                    choice.value = targetDesign;
                     choice.dispatchEvent(new Event('change', { bubbles: true }));
                     return { ok: true, message: 'Switched to ' + choice.value + ' design.' };
                 }

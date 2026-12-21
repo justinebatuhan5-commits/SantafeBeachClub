@@ -45,6 +45,22 @@ $active_tab       = $pageData['activeTab'];
         </div>
     </div>
 
+    <div class="settings-card">
+        <h3>Workspace Design</h3>
+        <p class="card-desc">Choose your preferred navigation layout for this browser. Changes apply immediately across all admin and front desk pages.</p>
+        <div class="settings-form" style="margin-top:14px;">
+            <div class="form-row single">
+                <div>
+                    <label for="workspaceDesign">Design</label>
+                    <select id="workspaceDesign" style="max-width:260px;">
+                        <option value="modern">Modern</option>
+                        <option value="classic">Classic</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <?php if ($isAdmin): ?>
         <div class="settings-card">
             <h3>Username</h3>
