@@ -342,7 +342,7 @@ function sfbc_handle_payments_page(mysqli $conn): array
                 $receiptAvailable = true;
                 if (preg_match('~^(?:storage|uploads)/receipts/([^/]+)$~', $receiptUrl, $receiptMatch)) {
                     try {
-                        $receiptAvailable = private_storage_file('receipts/' . $receiptMatch[1]) !== null;
+                        $receiptAvailable = private_storage_exists('receipts/' . $receiptMatch[1], $conn);
                     } catch (Throwable $e) {
                         $receiptAvailable = false;
                     }

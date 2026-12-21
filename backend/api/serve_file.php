@@ -47,17 +47,21 @@ if (!preg_match('#^(receipts|avatars)/[a-zA-Z0-9_\-]+\.[a-zA-Z]{3,4}$#', $file))
     exit('Forbidden: invalid file path format');
 }
 
-// Resolve only files within the private category directory, including symlink checks.
+// Resolve from private disk first; if missing (e.g. after ephemeral container restart on Render),
+// fall back to the persistent `private_files` database table.
+$filePath = null;
 try {
     $filePath = private_storage_file($file);
 } catch (RuntimeException $e) {
-    error_log('serve_file: Private storage unavailable: ' . $e->getMessage());
-    private_file_clean_output($initialOutputLevel);
-    http_response_code(503);
-    header('Content-Type: text/plain');
-    exit('Private file storage is unavailable.');
+    error_log('serve_file: Private disk storage unavailable: ' . $e->getMessage());
 }
+
+$dbFile = null;
 if ($filePath === null) {
+    $dbFile = private_storage_db_get($file, $conn ?? null);
+}
+
+if ($filePath === null && $dbFile === null) {
     error_log('serve_file: File not found for validated key [' . $file . '].');
     private_file_clean_output($initialOutputLevel);
     http_response_code(404);
@@ -66,8 +70,10 @@ if ($filePath === null) {
 }
 
 // ── 4. Re-validate MIME type via magic bytes (never trust extension) ─────────
-$finfo    = finfo_open(FILEINFO_MIME_TYPE);
-$mimeType = finfo_file($finfo, $filePath);
+$finfo = finfo_open(FILEINFO_MIME_TYPE);
+$mimeType = ($filePath !== null)
+    ? finfo_file($finfo, $filePath)
+    : finfo_buffer($finfo, $dbFile['content']);
 finfo_close($finfo);
 
 $allowedMimes = [
@@ -91,12 +97,16 @@ if (!in_array($mimeType, $allowedMimes, true)) {
 // Any leading output corrupts an otherwise valid image/PDF response.
 private_file_clean_output($initialOutputLevel);
 header('Content-Type: ' . $mimeType);
-header('Content-Length: ' . filesize($filePath));
+header('Content-Length: ' . ($filePath !== null ? filesize($filePath) : strlen($dbFile['content'])));
 header('Cache-Control: private, no-store, no-cache');
 header('X-Content-Type-Options: nosniff');
 header('Content-Security-Policy: default-src \'none\'');
 
-if (readfile($filePath) === false) {
-    error_log('serve_file: Failed while streaming key [' . $file . '].');
+if ($filePath !== null) {
+    if (readfile($filePath) === false) {
+        error_log('serve_file: Failed while streaming key [' . $file . '].');
+    }
+} else {
+    echo $dbFile['content'];
 }
 exit;

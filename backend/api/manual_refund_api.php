@@ -269,8 +269,7 @@ try {
                 $confirmationExpires
             );
         } catch (Throwable $e) {
-            $stored = private_storage_file('receipts/' . $filename);
-            if ($stored) @unlink($stored);
+            private_storage_delete('receipts/' . $filename, $conn);
             throw $e;
         }
 

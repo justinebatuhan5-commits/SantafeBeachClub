@@ -448,10 +448,23 @@ function sendRefundCompletedEmail(
         $safe_confirmation_link = htmlspecialchars($confirmation_link, ENT_QUOTES, 'UTF-8');
         $confirmation_html = $confirmation_link !== '' ? "<div style='background:#eff6ff;border:1px solid #bfdbfe;padding:18px;margin:20px 0;border-radius:8px;text-align:center;'><p style='margin:0 0 13px;color:#1e3a8a;font-size:14px;'><strong>Please confirm after the GCash transfer appears in your account.</strong></p><a href='{$safe_confirmation_link}' style='display:inline-block;background:#047857;color:#fff;text-decoration:none;padding:12px 20px;border-radius:7px;font-weight:700;'>Confirm Refund Received</a><p style='margin:12px 0 0;color:#64748b;font-size:12px;word-break:break-all;'>If the button does not open, copy this link: {$safe_confirmation_link}</p></div>" : '';
         if ($receipt_key !== '') {
-            $receipt_path = private_storage_file($receipt_key);
-            if ($receipt_path === null) return ['success' => false, 'error' => 'The private refund receipt could not be found.'];
-            $extension = strtolower((string)pathinfo($receipt_path, PATHINFO_EXTENSION));
-            $mail->addAttachment($receipt_path, 'GCash-Refund-Receipt-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $booking_ref) . '.' . $extension);
+            $receipt_path = null;
+            try {
+                $receipt_path = private_storage_file($receipt_key);
+            } catch (Throwable $e) {
+                $receipt_path = null;
+            }
+            if ($receipt_path !== null) {
+                $extension = strtolower((string)pathinfo($receipt_path, PATHINFO_EXTENSION));
+                $mail->addAttachment($receipt_path, 'GCash-Refund-Receipt-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $booking_ref) . '.' . $extension);
+            } else {
+                $dbReceipt = private_storage_db_get($receipt_key);
+                if ($dbReceipt === null) {
+                    return ['success' => false, 'error' => 'The private refund receipt could not be found.'];
+                }
+                $extension = strtolower((string)pathinfo($receipt_key, PATHINFO_EXTENSION)) ?: 'jpg';
+                $mail->addStringAttachment($dbReceipt['content'], 'GCash-Refund-Receipt-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $booking_ref) . '.' . $extension, 'base64', $dbReceipt['mime_type']);
+            }
         }
 
         $mail->isHTML(true);
