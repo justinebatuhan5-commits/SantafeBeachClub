@@ -32,7 +32,7 @@ if (!in_array('--database', $argv, true)) exit;
 // Explicit local-only connection, no application bootstrap or production fallback.
 // Temporary tables shadow application tables and disappear when this connection closes.
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-$db = new mysqli('127.0.0.1', 'root', '', 'santafe_beach_club', 3307);
+$db = new mysqli('127.0.0.1', 'root', '', 'santafe_beach_club', (int)(getenv('SF_FIXTURE_PORT') ?: 3307));
 $db->query("CREATE TEMPORARY TABLE payments (id INT PRIMARY KEY, booking_id INT, amount DECIMAL(10,2),
     payment_method VARCHAR(50), transaction_id VARCHAR(100), status VARCHAR(30)) ENGINE=InnoDB");
 $db->query("CREATE TEMPORARY TABLE bookings (id INT PRIMARY KEY, status VARCHAR(30)) ENGINE=InnoDB");
@@ -45,7 +45,15 @@ $db->query("INSERT INTO bookings VALUES (1,'Pending Payment'),(2,'Pending Paymen
 $db->query("INSERT INTO payments VALUES (1,1,100,'PayMongo Online','cs_one','pending'),
     (2,2,100,'PayMongo Online','cs_two','pending'),(3,3,100,'PayMongo Online','cs_three','pending'),
     (4,1,200,'Front Desk Cash','cash_other','pending')");
+require_once __DIR__ . '/payment-fixture.php';
+payment_fixture_columns($db);
+$db->query("ALTER TABLE bookings ADD check_in DATE, ADD check_out DATE");
+$db->query("UPDATE bookings SET check_in='2030-01-01',check_out='2030-01-02',quoted_total=200");
+$db->query("CREATE TEMPORARY TABLE booking_discounts (booking_id INT, total_centavos INT)");
 pm_checkout_schema($db);
+foreach ([1=>'cs_one',2=>'cs_two',3=>'cs_three'] as $id=>$sessionId) {
+    pm_store_checkout($db,$sessionId,$id,$id,100);
+}
 reject_pm(fn() => pm_confirm_checkout($db, 2, 'cs_one', fixture_pm()), 'Cross-booking session accepted.');
 $s = fixture_pm(); $s['attributes']['payments'][0]['attributes']['amount'] = 9999;
 reject_pm(fn() => pm_confirm_checkout($db, 1, 'cs_one', $s), 'Wrong amount accepted.');

@@ -22,7 +22,9 @@
         </div>
     <?php endif; ?>
 
-    <?php if ($specific_booking): ?>
+    <?php if ($specific_booking && !isset($specific_booking['total_cost'])): ?>
+        <p>Stay total needs front-desk review before check-in.</p>
+    <?php elseif ($specific_booking): ?>
         <?php
         $spec_id = htmlspecialchars((string)$specific_booking['id']);
         $spec_name = htmlspecialchars((string)$specific_booking['guest_name']);
@@ -195,7 +197,8 @@
                             <?php endif; ?>
                         </td>
                         <td>
-                            <?php if ($balance_due > 0):
+                            <?php if (!isset($row['total_cost'])): ?>Stay total needs review
+                            <?php elseif ($balance_due > 0):
                                 $balanceState = htmlspecialchars((string)($row['balance_status'] ?? 'balance_pending'));
                                 $deadlineText = !empty($row['balance_due_at']) ? date('M j, g:i A', strtotime((string)$row['balance_due_at'])) : 'Not set';
                                 $stateColor = $balanceState === 'cancellation_review' ? '#991B1B' : ($balanceState === 'overdue' ? '#B45309' : '#E65100');
@@ -219,7 +222,7 @@
                                     <input type="hidden" name="booking_id" value="<?php echo $id; ?>">
                                     <button
                                         type="submit"
-                                        class="btn-checkin js-checkin-btn"
+                                        <?= isset($row['total_cost']) ? '' : 'disabled' ?> class="btn-checkin js-checkin-btn"
                                         data-id="<?php echo $id; ?>"
                                         data-guest="<?php echo htmlspecialchars((string)$row['guest_name'], ENT_QUOTES, 'UTF-8'); ?>"
                                         data-room="<?php echo htmlspecialchars((string)$row['accommodation_name'], ENT_QUOTES, 'UTF-8'); ?>"

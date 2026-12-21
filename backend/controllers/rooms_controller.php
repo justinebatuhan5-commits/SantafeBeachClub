@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers/balance_payment_helper.php';
 
 if (!function_exists('sfbc_resolve_room_photo')) {
     function sfbc_resolve_room_photo(?string $raw_path, string $fallback_rel): string {
@@ -479,12 +480,14 @@ function sfbc_handle_rooms_page(mysqli $conn): array {
         $other_available_by_type[$type_key] = $avail_by_type[$type_key];
     }
 
+    $fullPayment = sf_parse_exact_date($filter_checkin) && sf_checkout_terms($conn, $filter_checkin, $_SESSION['guest_eta'] ?? null)['full'];
     $checkin_fmt  = date('D, d M Y', strtotime($filter_checkin));
     $checkout_fmt = date('D, d M Y', strtotime($filter_checkout));
 
     return compact(
         'filter_type',
         'filter_guests',
+        'fullPayment',
         'filter_checkin',
         'filter_checkout',
         'rooms',

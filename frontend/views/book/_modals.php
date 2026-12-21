@@ -52,16 +52,16 @@ $_editRate     = (int) $pricing['extra_rate_per_adult'];
                 <div style="padding:14px 16px; display:flex; gap:12px; align-items:center;">
                     <div style="font-size:13px; font-weight:600; color:#6B7280; flex-shrink:0; width:40px;">Main</div>
                     <select id="editAdults" style="flex:1; padding:10px 14px; border:1.5px solid #E5E7EB; border-radius:8px; font-family:'Outfit',sans-serif; font-size:13px; color:#1A1A2E; background:#fff; outline:none; cursor:pointer; appearance:none; background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%234B5563' stroke-width='2.5' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\"); background-repeat:no-repeat; background-position:calc(100% - 12px) center;">
-                        <option value="1" <?php echo ($guests_total == 1) ? 'selected' : ''; ?>>1 adult<?php echo _editExtraLabel(1, $_editIncluded, $_editRate); ?></option>
-                        <option value="2" <?php echo ($guests_total == 2) ? 'selected' : ''; ?>>2 adults<?php echo _editExtraLabel(2, $_editIncluded, $_editRate); ?></option>
-                        <option value="3" <?php echo ($guests_total == 3) ? 'selected' : ''; ?>>3 adults<?php echo _editExtraLabel(3, $_editIncluded, $_editRate); ?></option>
-                        <option value="4" <?php echo ($guests_total == 4) ? 'selected' : ''; ?>>4 adults<?php echo _editExtraLabel(4, $_editIncluded, $_editRate); ?></option>
-                        <option value="5" <?php echo ($guests_total >= 5) ? 'selected' : ''; ?>>5 adults<?php echo _editExtraLabel(5, $_editIncluded, $_editRate); ?></option>
+                        <option value="1" <?php echo ($guests_total - $extra_children == 1) ? 'selected' : ''; ?>>1 adult<?php echo _editExtraLabel(1, $_editIncluded, $_editRate); ?></option>
+                        <option value="2" <?php echo ($guests_total - $extra_children == 2) ? 'selected' : ''; ?>>2 adults<?php echo _editExtraLabel(2, $_editIncluded, $_editRate); ?></option>
+                        <option value="3" <?php echo ($guests_total - $extra_children == 3) ? 'selected' : ''; ?>>3 adults<?php echo _editExtraLabel(3, $_editIncluded, $_editRate); ?></option>
+                        <option value="4" <?php echo ($guests_total - $extra_children == 4) ? 'selected' : ''; ?>>4 adults<?php echo _editExtraLabel(4, $_editIncluded, $_editRate); ?></option>
+                        <option value="5" <?php echo ($guests_total - $extra_children >= 5) ? 'selected' : ''; ?>>5 adults<?php echo _editExtraLabel(5, $_editIncluded, $_editRate); ?></option>
                     </select>
                     <select id="editChildren" style="flex:1; padding:10px 14px; border:1.5px solid #E5E7EB; border-radius:8px; font-family:'Outfit',sans-serif; font-size:13px; color:#1A1A2E; background:#fff; outline:none; cursor:pointer; appearance:none; background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%234B5563' stroke-width='2.5' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\"); background-repeat:no-repeat; background-position:calc(100% - 12px) center;">
-                        <option value="0" selected>0 children</option>
-                        <option value="1">1 child</option>
-                        <option value="2">2 children</option>
+                        <option value="0" <?= $extra_children === 0 ? 'selected' : '' ?>>0 children</option>
+                        <option value="1" <?= $extra_children === 1 ? 'selected' : '' ?>>1 child</option>
+                        <option value="2" <?= $extra_children === 2 ? 'selected' : '' ?>>2 children</option>
                     </select>
                 </div>
             </div>
@@ -106,7 +106,7 @@ $_editRate     = (int) $pricing['extra_rate_per_adult'];
 
             <!-- Legend -->
             <div style="display:flex; justify-content:center; gap:14px; margin-bottom:14px; font-size:11.5px; color:#4B5563;">
-                <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:3px; background:#ECFDF5; border:1px solid #A7F3D0; display:inline-block;"></span> Available</span>
+                <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--available-bg, #ECFDF5); border:1px solid var(--available-border, #A7F3D0); display:inline-block;"></span> Available</span>
                 <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:3px; background:#FFFBEB; border:1px solid #FDE68A; display:inline-block;"></span> Low Stock</span>
                 <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:3px; background:#FEF2F2; border:1px solid #FECACA; display:inline-block;"></span> Sold Out</span>
             </div>

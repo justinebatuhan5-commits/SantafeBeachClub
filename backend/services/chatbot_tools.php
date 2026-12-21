@@ -296,7 +296,7 @@ function sf_chatbot_build_room_cards(
             $price = (float)($r['price_per_night'] ?? 3450.0);
             $staySummary = null;
             if (!empty($r['stay_total']) && !empty($r['deposit_required'])) {
-                $staySummary = 'Total: ₱' . number_format((float)$r['stay_total'], 0) . ' · 50% Dep: ₱' . number_format((float)$r['deposit_required'], 0);
+                $staySummary = 'Total: ₱' . number_format((float)$r['stay_total'], 0) . ' · Due now: ₱' . number_format((float)$r['deposit_required'], 0);
             }
             $cards[] = [
                 'slug' => $slug,
@@ -327,7 +327,7 @@ function sf_chatbot_build_room_cards(
             $staySummary = null;
             if (!empty($ar['pricing']['total_amount'])) {
                 $staySummary = 'Total: ₱' . number_format((float)$ar['pricing']['total_amount'], 0)
-                    . ' · 50% Dep: ₱' . number_format((float)$ar['pricing']['deposit_amount'], 0);
+                    . ' · Due now: ₱' . number_format((float)$ar['pricing']['deposit_amount'], 0);
             }
             $cards[] = [
                 'slug' => $slug,
@@ -360,14 +360,14 @@ function sf_chatbot_build_room_cards(
         if ($targetSlug === null && $guests > 2 && $maxGuests < $guests) {
             continue;
         }
-        $staySummary = '50% Deposit: ₱' . number_format($price * 0.5, 0) . '/night';
+        $staySummary = 'Advance deposit: ₱' . number_format($price * 0.5, 0) . '/night';
         if ($nights > 1 || $guests > (int)$room['base_capacity']) {
             $est = sf_chatbot_estimate_by_nights($conn, $slug, $guests, $nights);
             if (!empty($est['success'])) {
                 if (!empty($est['fits_guests'])) {
                     $nightWord = $nights === 1 ? '1 night' : ($nights . ' nights');
                     $staySummary = 'Est. ₱' . number_format((float)$est['total_amount'], 0)
-                        . ' (' . $nightWord . ') · 50% Dep: ₱' . number_format((float)$est['deposit_amount'], 0);
+                        . ' (' . $nightWord . ') · Due now: ₱' . number_format((float)$est['deposit_amount'], 0);
                 } else {
                     $staySummary = 'Fits up to ' . $maxGuests . ' adults (group of ' . $guests . ' may need extra bed/room)';
                 }

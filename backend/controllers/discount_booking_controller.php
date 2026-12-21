@@ -112,9 +112,9 @@ function sfbc_handle_discount_booking_page(mysqli $conn): array
                         if ($locked['state'] !== 'Discount declined') {
                             throw new RuntimeException('Regular-price acceptance is not available.');
                         }
-                        $amounts = discount_amounts((int)$locked['original_centavos'], false);
+                        $amounts = discount_amounts((int)$locked['original_centavos'], false, $locked['deposit_centavos'] == $locked['total_centavos']);
                         pm_query($conn, "UPDATE booking_discounts SET state='Awaiting Deposit',total_centavos=?,deposit_centavos=? WHERE booking_id=?", [$amounts['total'], $amounts['deposit'], $id]);
-                        pm_query($conn, 'UPDATE bookings SET discount_amount=0,promo_code=NULL WHERE id=?', [$id]);
+                        pm_query($conn, 'UPDATE bookings SET discount_amount=0,promo_code=NULL,quoted_total=? WHERE id=?', [$amounts['total']/100, $id]);
                     } elseif ($action === 'cancel') {
                         if (!in_array($locked['state'], ['Awaiting ID verification', 'More information needed', 'Discount declined', 'Awaiting Deposit'], true)) {
                             throw new RuntimeException('Contact reception to cancel a paid booking or a payment under review.');
@@ -175,6 +175,7 @@ function sfbc_handle_discount_booking_page(mysqli $conn): array
         'gcash' => $gcash,
         'bank' => $bank,
         'paid' => $paid,
+        'balanceDeadline' => sf_balance_deadline_label($conn, sf_booking_financials($conn, $id)),
         'pending' => $pending,
         'estimate' => $estimate,
         'gcashQrVersion' => $gcashQrVersion,

@@ -8,11 +8,11 @@ function discount_schema(mysqli $db): void {
     }
 }
 
-function discount_amounts(int $original, bool $approved = true): array {
+function discount_amounts(int $original, bool $approved = true, bool $full = false): array {
     if ($original <= 0) throw new RuntimeException('The booking amount must be positive.');
     $discount = $approved ? (int)round($original * 0.20) : 0;
     $total = $original - $discount;
-    return ['discount' => $discount, 'total' => $total, 'deposit' => (int)round($total / 2)];
+    return ['discount' => $discount, 'total' => $total, 'deposit' => sf_initial_centavos($total, $full)];
 }
 
 function discount_audit(mysqli $db, int $id, string $actor, string $action, string $details = ''): void {
@@ -78,7 +78,7 @@ function discount_email(mysqli $db, int $id): bool {
         $frontend_url = (strpos($base_url, '/frontend') !== false) ? $base_url : $base_url . '/frontend';
 
         $cancellation_url = $d['cancellation_token'] ? $frontend_url . "/cancel_booking.php?token=" . $d['cancellation_token'] : null;
-        $checkin_url = $d['checkin_token'] ? $frontend_url . "/checkin_pass.php?token=" . $d['checkin_token'] : null;
+        $checkin_url = $d['checkin_token'] ? $frontend_url . "/checkin?ref=REF-" . $id . "&token=" . rawurlencode($d['checkin_token']) : null;
 
         $total_price = (float)($d['total_centavos'] / 100);
         $result = sendBookingConfirmationEmail(
@@ -107,9 +107,16 @@ function discount_email(mysqli $db, int $id): bool {
         $mail->Subject = 'Santa Fe Beach Club — booking REF-' . str_pad((string)$id, 3, '0', STR_PAD_LEFT);
         $mail->isHTML(false);
         $paid = (int)pm_query($db, "SELECT COALESCE(ROUND(SUM(amount)*100),0) FROM payments WHERE booking_id=? AND status='verified'", [$id])->get_result()->fetch_row()[0];
-        $prices = 'Total: PHP ' . number_format($d['total_centavos']/100,2) . '. Deposit: PHP ' . number_format($d['deposit_centavos']/100,2) . '. Verified payments: PHP ' . number_format($paid/100,2) . '. Remaining total: PHP ' . number_format(max(0,$d['total_centavos']-$paid)/100,2) . '. Balance deadline: ' . date('d M Y',strtotime($d['check_in'].' -1 day')) . '.';
-        $holdText = "Room hold deadline: {$d['hold_until']} (Philippine time). Approval alone does not confirm your reservation; a verified 50% deposit is required.";
-        $mail->Body = "Your booking status: {$d['state']}\n{$d['note']}\n{$prices}\n{$holdText}\nView your price, verification status, and payment options securely:\n" . discount_link($d) . "\nDo not share this private link. Prices are estimates until approval or acceptance of the regular price.";
+        $fullPayment = $d['deposit_centavos'] == $d['total_centavos'];
+        $prices = 'Total PHP ' . number_format($d['total_centavos']/100,2)
+            . ($fullPayment ? '. Full payment after approval PHP ' : '. 50% deposit PHP ') . number_format($d['deposit_centavos']/100,2)
+            . '. Verified payments PHP ' . number_format($paid/100,2) . '.';
+        if (!$fullPayment && $paid < $d['total_centavos']) {
+            $prices .= ' Balance due ' . sf_balance_deadline_label($db, sf_booking_financials($db, $id)) . '.';
+        }
+        $holdText = "Room hold deadline {$d['hold_until']} (Philippine time). Your reservation is confirmed after payment verification.";
+        $stateLabel = $fullPayment && $d['state'] === 'Awaiting Deposit' ? 'Awaiting full payment' : $d['state'];
+        $mail->Body = "Your booking status: {$stateLabel}\n{$d['note']}\n{$prices}\n{$holdText}\nView your price, verification status, and payment options securely:\n" . discount_link($d) . "\nDo not share this private link. Prices are estimates until approval or acceptance of the regular price.";
         $mail->send();
         discount_audit($db, $id, 'System', 'Email sent');
         return true;
@@ -127,7 +134,8 @@ function discount_create(mysqli $db, array $data, array $file): array {
         if (!$date || $date->format('Y-m-d') !== $data[$field]) throw new RuntimeException('Choose valid stay dates.');
     }
     if ($data['checkin'] < date('Y-m-d') || $data['checkout'] <= $data['checkin'] || $data['guests'] < 1) throw new RuntimeException('Choose valid future stay dates and at least one guest.');
-    $amounts = discount_amounts($data['original']);
+    $terms = sf_checkout_terms($db, $data['checkin'], $data['eta']);
+    $amounts = discount_amounts($data['original'], true, $terms['full']);
     $name = discount_upload($file, 'discount_ids');
     $db->begin_transaction();
     try {
@@ -135,6 +143,7 @@ function discount_create(mysqli $db, array $data, array $file): array {
         $rooms = pm_query($db, "SELECT id,name FROM rooms WHERE type=? AND status<>'maintenance' ORDER BY id FOR UPDATE", [$data['room_type']])->get_result();
         $room = null;
         while ($candidate = $rooms->fetch_assoc()) {
+            if (!empty($data['room_id']) && (int)$candidate['id'] !== (int)$data['room_id']) continue;
             $busy = pm_query($db, "SELECT id FROM bookings WHERE room_id=? AND status IN ('Confirmed','Checked In','Pending','Pending Payment') AND check_in<? AND check_out>? LIMIT 1", [$candidate['id'], $data['checkout'], $data['checkin']])->get_result()->fetch_assoc();
             if (!$busy) { $room = $candidate; break; }
         }
@@ -148,6 +157,7 @@ function discount_create(mysqli $db, array $data, array $file): array {
         $token = bin2hex(random_bytes(32));
         pm_query($db, 'INSERT INTO booking_discounts (booking_id,category,eligible_guest,id_file,token,original_centavos,total_centavos,deposit_centavos,room_id,check_in,check_out,guests_count,hold_until) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$id,$data['category'],$data['eligible_guest'],$name,$token,$data['original'],$amounts['total'],$amounts['deposit'],$room['id'],$data['checkin'],$data['checkout'],$data['guests'],$hold]);
+        sf_initialize_balance_deadline($db, $id);
         discount_audit($db, $id, 'Guest', 'Discount requested', $data['category']);
         pm_query($db, "INSERT INTO notifications (title,message,type,booking_id) VALUES ('Discount verification requested',?,'warning',?)", ['Review booking REF-' . $id . ' in Discount Requests.', $id]);
         $db->commit();
@@ -180,9 +190,10 @@ function discount_review(mysqli $db, int $id, string $action, string $note, stri
         if (!$state || strlen($note) > 2000 || ($action !== 'approve' && trim($note) === '')) throw new RuntimeException('Provide a valid decision and explanation.');
         if ($action === 'approve' && !$d['id_file']) throw new RuntimeException('Ask the guest to upload their ID again before approval.');
         pm_query($db, 'UPDATE booking_discounts SET state=?,note=?,reviewed_by=?,reviewed_at=NOW() WHERE booking_id=?', [$state,$note,$actor,$id]);
-        if ($action === 'approve') pm_query($db, 'UPDATE bookings SET discount_amount=?,promo_code=NULL WHERE id=?', [($d['original_centavos']-$d['total_centavos'])/100,$id]);
+        if ($action === 'approve') pm_query($db, 'UPDATE bookings SET discount_amount=?,promo_code=NULL,quoted_total=? WHERE id=?', [($d['original_centavos']-$d['total_centavos'])/100,$d['total_centavos']/100,$id]);
         if ($action === 'decline') {
-            $regular = discount_amounts((int)$d['original_centavos'], false);
+            $regular = discount_amounts((int)$d['original_centavos'], false, $d['deposit_centavos'] == $d['total_centavos']);
+            pm_query($db, 'UPDATE bookings SET quoted_total=? WHERE id=?', [$regular['total']/100,$id]);
             pm_query($db, 'UPDATE booking_discounts SET total_centavos=?,deposit_centavos=? WHERE booking_id=?', [$regular['total'],$regular['deposit'],$id]);
         }
         discount_audit($db, $id, $actor, $state, $note);
@@ -229,7 +240,8 @@ function discount_start_payment(mysqli $db, int $id, string $method, string $ref
         if ($method === 'PayMongo Online') {
             require_once __DIR__ . '/paymongo.php';
             $return = discount_link($d);
-            $result = PayMongoService::createCheckoutSession($due/100, ucfirst($purpose) . ' for REF-' . $id, $id,$d['guest_name'],$d['guest_email'],$d['guest_phone'] ?? '',$return,$return,ucfirst($purpose) . ' — Santa Fe Beach Club');
+            $label = $purpose === 'deposit' && $due === (int)$d['total_centavos'] ? 'Full payment' : ucfirst($purpose);
+            $result = PayMongoService::createCheckoutSession($due/100, $label . ' for REF-' . $id, $id,$d['guest_name'],$d['guest_email'],$d['guest_phone'] ?? '',$return,$return,$label . ' — Santa Fe Beach Club');
             if (empty($result['success'])) throw new RuntimeException('Could not create checkout. Please try again later.');
             $sid = $result['session_id'];
             if (!preg_match('/^cs_[A-Za-z0-9]+$/D', $sid)) throw new RuntimeException('Invalid checkout response.');
@@ -265,6 +277,7 @@ function discount_manual_review(mysqli $db, int $id, int $pid, bool $approve, st
         if ($approve) {
             pm_query($db, "UPDATE bookings SET status='Confirmed' WHERE id=?", [$id]);
             pm_query($db, "UPDATE booking_discounts SET state='Confirmed' WHERE booking_id=?", [$id]);
+            sf_refresh_balance_status($db, $id);
         } elseif ($p['purpose'] === 'deposit') {
             pm_query($db, "UPDATE booking_discounts SET state='Awaiting Deposit',note=? WHERE booking_id=?", [$note,$id]);
         }

@@ -89,7 +89,7 @@ $assert(str_contains($rendered, '<h2>Booking Received!</h2>'), 'Rendered output 
 $assert(str_contains($rendered, 'REF-120001'), 'Rendered output contains formatted booking reference');
 $assert(str_contains($rendered, '2:00 PM'), 'Rendered output formats 14:00 arrival time as 2:00 PM');
 $assert(str_contains($rendered, 'Justine &lt;Test&gt; Batuhan'), 'Rendered output escapes guest name HTML');
-$assert(str_contains($rendered, 'qr_booking_120001.png'), 'Rendered output binds QR pass preview and download link');
+$assert(!str_contains($rendered, 'qr_booking_') && str_contains($rendered, 'Awaiting verification') && str_contains($rendered, 'Track booking'), 'Manual transfers offer tracking without a check-in pass');
 $assert(str_contains($rendered, 'Manage Booking'), 'Rendered output includes Manage Booking button');
 
 fwrite(STDOUT, "ALL BOOKING SUCCESS UI TESTS PASSED\n");

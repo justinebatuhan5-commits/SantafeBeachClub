@@ -314,9 +314,9 @@ function sf_chatbot_analyze_direct_turn(
             $resolvedIntent = 'payment_deposit';
         } elseif ($t === 'payment:deposit') {
             $ans = match ($language) {
-                'Tagalog' => "Kailangan ng {$depositPct}% deposit sa pag-book (via GCash, Maya, PayMongo, o Bank Deposit), at ang natitirang balanse ay {$balanceHrs} oras bago mag-check-in.",
-                'Cebuano / Bisaya' => "Kinahanglan og {$depositPct}% nga deposit aron makompirmar ang booking (GCash, Maya, PayMongo, o Bank Deposit), ug ang nahabiling balanse bayaran {$balanceHrs} ka oras sa dili pa ang check-in.",
-                default => "A {$depositPct}% deposit confirms your booking (via GCash, Maya, PayMongo, or Bank Deposit), and the remaining balance is due {$balanceHrs} hours before check-in.",
+                'Tagalog' => "Para sa maagang booking, magbayad ng 50% na deposito at bayaran ang balanse {$balanceHrs} oras bago ang check-in. Kapag lumampas na sa oras na iyon, kailangan ang buong bayad sa pag-book.",
+                'Cebuano / Bisaya' => "Sa sayong booking, bayri ang 50% nga deposito ug ang balanse {$balanceHrs} ka oras sa dili pa ang check-in. Kung lapas na niana, bayri ang tibuok kantidad sa pag-book.",
+                default => "For advance bookings, pay a 50% deposit and settle the balance {$balanceHrs} hours before your arrival time. After that cutoff, pay in full at checkout.",
             };
             $parts[] = $ans;
             $backendFacts['deposit'] = $ans;

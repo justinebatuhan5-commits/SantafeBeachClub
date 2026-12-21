@@ -6,49 +6,57 @@
 /**
  * Processes guest check-out POST submissions and redirects to avoid resubmission.
  */
-function sfbc_checkout_handle_post(mysqli $conn, string $redirectRoute, bool $markEarnedRevenue): void
+function sfbc_checkout_handle_post(mysqli $conn, string $redirectRoute): void
 {
     require_csrf_token();
     $bookingId = intval($_POST['booking_id'] ?? 0);
 
-    $stmt = $conn->prepare("UPDATE bookings SET status = 'Checked Out' WHERE id = ?");
-    $stmt->bind_param("i", $bookingId);
-    $stmt->execute();
-    $stmt->close();
-
-    if ($markEarnedRevenue) {
-        $payStmt = $conn->prepare("UPDATE payments SET accounting_status = 'earned' WHERE booking_id = ? AND status = 'verified'");
-        $payStmt->bind_param("i", $bookingId);
-        $payStmt->execute();
-        $payStmt->close();
+    try {
+        sfbc_checkout_stay($conn, $bookingId);
+    } catch (DomainException $error) {
+        http_response_code(409);
+        exit($error->getMessage());
     }
-
-    $roomStmt = $conn->prepare("SELECT room_id FROM bookings WHERE id = ?");
-    $roomStmt->bind_param("i", $bookingId);
-    $roomStmt->execute();
-    $roomRes = $roomStmt->get_result();
-    if ($roomRes && $roomRes->num_rows > 0) {
-        $roomId = (int)$roomRes->fetch_assoc()['room_id'];
-        if ($roomId > 0) {
-            $updateRoomStmt = $conn->prepare("UPDATE rooms SET status = 'maintenance' WHERE id = ?");
-            $updateRoomStmt->bind_param("i", $roomId);
-            $updateRoomStmt->execute();
-            $updateRoomStmt->close();
-        }
-    }
-    $roomStmt->close();
-
     header("Location: {$redirectRoute}?success=1");
     exit;
+}
+
+function sfbc_checkout_stay(mysqli $conn, int $bookingId): void
+{
+    $conn->begin_transaction();
+    try {
+        $stay = $conn->prepare("SELECT room_id FROM bookings WHERE id=? AND status='Checked In' FOR UPDATE");
+        $stay->bind_param('i', $bookingId);
+        $stay->execute();
+        $booking = $stay->get_result()->fetch_assoc();
+        if (!$booking) throw new DomainException('Only a checked-in stay can be checked out.');
+
+        $checkout = $conn->prepare("UPDATE bookings SET status='Checked Out' WHERE id=?");
+        $checkout->bind_param('i', $bookingId);
+        $checkout->execute();
+
+        $payments = $conn->prepare("UPDATE payments SET accounting_status='earned'
+            WHERE booking_id=? AND status='verified' AND accounting_status='deferred'");
+        $payments->bind_param('i', $bookingId);
+        $payments->execute();
+
+        $room = $conn->prepare("UPDATE rooms SET status='maintenance' WHERE id=?");
+        $room->bind_param('i', $booking['room_id']);
+        $room->execute();
+        $conn->commit();
+    } catch (Throwable $error) {
+        $conn->rollback();
+        throw $error;
+    }
 }
 
 /**
  * Loads checked-in stays and overdue checkout metrics for checkout pages.
  */
-function sfbc_handle_checkout_page(mysqli $conn, string $redirectRoute, bool $showOverdue, bool $markEarnedRevenue): array
+function sfbc_handle_checkout_page(mysqli $conn, string $redirectRoute, bool $showOverdue): array
 {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'checkout') {
-        sfbc_checkout_handle_post($conn, $redirectRoute, $markEarnedRevenue);
+        sfbc_checkout_handle_post($conn, $redirectRoute);
     }
 
     sf_create_due_checkout_notifications($conn);

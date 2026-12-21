@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers/balance_payment_helper.php';
 /**
  * booking_controller.php — Public guest reservation flow controller for frontend/book.php.
  */
@@ -190,6 +191,13 @@ if (!function_exists('sfbc_handle_book_page')) {
             $room_type = 'standard_room';
         }
 
+        if (isset($_REQUEST['room_id']) || $room_type !== ($_SESSION['book_room_type'] ?? '')
+            || (isset($_GET['room_type']) && !isset($_GET['step']))) {
+            unset($_SESSION['book_extra_adults'], $_SESSION['book_extra_children']);
+            $_SESSION['book_room_id'] = max(0, (int)($_REQUEST['room_id'] ?? 0));
+        }
+        $selectedRoomId = (int)($_SESSION['book_room_id'] ?? 0);
+
         // Capture extra adults/children selected on rooms.php and persist across steps.
         if (isset($_REQUEST['extra_adults'])) {
             $_SESSION['book_extra_adults']   = max(0, (int) $_REQUEST['extra_adults']);
@@ -198,9 +206,8 @@ if (!function_exists('sfbc_handle_book_page')) {
         $extra_adults   = isset($_SESSION['book_extra_adults']) ? (int) $_SESSION['book_extra_adults'] : 0;
         $extra_children = isset($_SESSION['book_extra_children']) ? (int) $_SESSION['book_extra_children'] : 0;
 
-        $_base_capacity  = ['beachview_duplex' => 2, 'seaview_duplex' => 2, 'beach_villa' => 4, 'standard_king' => 4, 'standard_room' => 2];
-        $included_guests = max($guests, $_base_capacity[$room_type] ?? 2);
-        $guests_total    = $included_guests + $extra_adults + $extra_children;
+        // Included capacity is a pricing allowance, not the number of people travelling.
+        $guests_total    = max(1, $guests) + $extra_adults + $extra_children;
 
         // Store in session to persist across steps
         $_SESSION['book_checkin']   = $checkin;
@@ -299,6 +306,14 @@ if (!function_exists('sfbc_handle_book_page')) {
             'standard_king'    => 'STANDARD FAMILY ROOM',
         ];
         $accommodation_name = $room_names[$room_type] ?? 'STANDARD ROOM';
+        if ($selectedRoomId && $step <= 3) {
+            $unit = pm_query($conn, 'SELECT room_number FROM rooms WHERE id=? AND type=?', [$selectedRoomId, $room_type])->get_result()->fetch_assoc();
+            if (!$unit) {
+                http_response_code(409);
+                exit('Room selection changed. Please select your room again.');
+            }
+            $accommodation_name .= ' · Room ' . $unit['room_number'];
+        }
 
         // Handle Promo Code submission via session or request
         if (isset($_POST['apply_promo'])) {
@@ -309,13 +324,15 @@ if (!function_exists('sfbc_handle_book_page')) {
         $applied_promo = $_SESSION['applied_promo_code'] ?? ($_REQUEST['promo_code'] ?? null);
 
         // Fetch Dynamic Stay Pricing
-        $pricing            = calculateStayPricing($conn, $room_type, $checkin, $checkout, $applied_promo, $guests_total, $extra_adults);
+        $pricing            = calculateStayPricing($conn, $room_type, $checkin, $checkout, $applied_promo, $guests_total, $extra_adults, $selectedRoomId, $_SESSION['guest_eta'] ?? null, $businessNow);
         $room_price         = $pricing['base_price_per_night'];
         $nights             = $pricing['nights'];
         $subtotal_amount    = $pricing['subtotal'];
         $discount_amount    = $pricing['discount_amount'];
         $total_amount       = $pricing['total_amount'];
         $deposit_amount     = $pricing['deposit_amount'];
+        $fullPayment = $pricing['full_payment'];
+        $remaining_balance = $pricing['remaining_balance'];
         $promo_error        = $pricing['promo_error'];
         $applied_promo_code = $pricing['promo_code'];
 
@@ -342,7 +359,7 @@ if (!function_exists('sfbc_handle_book_page')) {
             $payment_method     = $_SESSION['booking_success']['payment_method'];
             $checkin_token      = $_SESSION['booking_success']['checkin_token'];
             $cancel_token       = $_SESSION['booking_success']['cancel_token'];
-            $guests             = $_SESSION['booking_success']['guests'] ?? $guests;
+            $guests_total       = $_SESSION['booking_success']['guests'] ?? $guests_total;
             $booking_eta        = $_SESSION['booking_success']['eta'] ?? '14:00';
 
             $base_url   = booking_public_frontend_url();
@@ -396,7 +413,13 @@ if (!function_exists('sfbc_handle_book_page')) {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require_csrf_token();
             if (isset($_POST['action']) && !isset($_POST['apply_promo']) && !isset($_POST['remove_promo'])) {
-                if ($_POST['action'] === 'go_step_2') {
+                // A review page may have been open when the balance cutoff passed.
+                // Never charge a higher amount without showing the new terms first.
+                if (in_array($_POST['action'], ['confirm_booking', 'request_discount'], true)
+                    && (string)($_POST['reviewed_amount'] ?? '') !== (string)(int)round($deposit_amount * 100)) {
+                    $error = 'The payment amount has changed. Review the updated schedule before continuing. If you already sent a transfer, contact reception before paying again.';
+                    $step = 3;
+                } elseif ($_POST['action'] === 'go_step_2') {
                     header('Location: book?step=2');
                     exit;
                 } elseif ($_POST['action'] === 'go_step_3') {
@@ -462,6 +485,7 @@ if (!function_exists('sfbc_handle_book_page')) {
                             'phone'          => $_SESSION['guest_phone'] ?? '',
                             'eta'            => $discountEta,
                             'room_type'      => $room_type,
+                            'room_id'        => $selectedRoomId,
                             'checkin'        => $checkin,
                             'checkout'       => $checkout,
                             'guests'         => $guests_total,
@@ -536,7 +560,7 @@ if (!function_exists('sfbc_handle_book_page')) {
                         $room_stmt = $conn->prepare(
                             "SELECT r.id, r.name
                              FROM rooms r
-                             WHERE r.type = ?
+                             WHERE r.type = ? AND (? = 0 OR r.id = ?)
                                AND r.status <> 'maintenance'
                                AND NOT EXISTS (
                                    SELECT 1
@@ -549,7 +573,7 @@ if (!function_exists('sfbc_handle_book_page')) {
                              ORDER BY CASE WHEN r.status = 'ready' THEN 0 ELSE 1 END, r.room_number ASC
                              LIMIT 1"
                         );
-                        $room_stmt->bind_param("sss", $room_type, $checkout, $checkin);
+                        $room_stmt->bind_param("siiss", $room_type, $selectedRoomId, $selectedRoomId, $checkout, $checkin);
                         $room_stmt->execute();
                         $room_query = $room_stmt->get_result();
                         if ($room_query && $room_query->num_rows > 0) {
@@ -560,7 +584,7 @@ if (!function_exists('sfbc_handle_book_page')) {
                         $room_stmt->close();
 
                         if ($room_id === null) {
-                            $error = 'No available room matches your selected dates. Please choose different dates or room type.';
+                            $error = 'The selected room is unavailable for these dates. Please select another room or dates.';
                             $step  = 3;
                         }
                     }
@@ -686,10 +710,10 @@ if (!function_exists('sfbc_handle_book_page')) {
                             $eta                    = sf_default_booking_eta((string) $checkin, $businessNow, $submittedEta);
 
                             $room_value = $room_id === null ? "NULL" : (string) $room_id;
-                            $sql = "INSERT INTO bookings (guest_name, guest_email, guest_type, check_in, check_out, guests_count, extra_adults, extra_children, room_id, accommodation_name, eta, status, checkin_token, cancellation_token, payment_method, guest_phone, guest_country, guest_special_requests, promo_code, discount_amount)
-                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, " . $room_value . ", ?, ?, 'Pending Payment', ?, ?, ?, ?, ?, ?, ?, ?)";
+                            $sql = "INSERT INTO bookings (guest_name, guest_email, guest_type, check_in, check_out, guests_count, extra_adults, extra_children, room_id, accommodation_name, eta, status, checkin_token, cancellation_token, payment_method, guest_phone, guest_country, guest_special_requests, promo_code, discount_amount, quoted_total)
+                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, " . $room_value . ", ?, ?, 'Pending Payment', ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                             $stmt = $conn->prepare($sql);
-                            $stmt->bind_param("sssssiiisssssssssd", $guest_name, $guest_email, $guest_type, $checkin, $checkout, $guests_total, $extra_adults, $extra_children, $db_acc_name, $eta, $checkin_token, $cancel_token, $payment_method, $guest_phone, $guest_country, $guest_special_requests, $applied_promo_code, $discount_amount);
+                            $stmt->bind_param("sssssiiisssssssssdd", $guest_name, $guest_email, $guest_type, $checkin, $checkout, $guests_total, $extra_adults, $extra_children, $db_acc_name, $eta, $checkin_token, $cancel_token, $payment_method, $guest_phone, $guest_country, $guest_special_requests, $applied_promo_code, $discount_amount, $total_amount);
 
                             if ($stmt->execute()) {
                                 $booking_id  = $stmt->insert_id;
@@ -699,24 +723,20 @@ if (!function_exists('sfbc_handle_book_page')) {
                                 $stmt_pay = $conn->prepare("INSERT INTO payments (booking_id, guest_name, guest_email, amount, payment_method, transaction_id, status, receipt_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
                                 $stmt_pay->bind_param("issdssss", $booking_id, $guest_name, $guest_email, $deposit_amount, $payment_method, $payment_ref, $pay_status, $receipt_url);
                                 $stmt_pay->execute();
+                                sf_initialize_balance_deadline($conn, $booking_id);
                                 $checkoutPaymentId = (int) $stmt_pay->insert_id;
                                 $conn->commit();
                                 $bookingTransactionOpen = false;
 
-                                // QR Code for check-in
                                 $base_url    = booking_public_frontend_url();
-                                $checkin_url = rtrim($base_url, '/') . '/checkin?ref=' . $booking_ref . '&token=' . $checkin_token;
                                 $cancel_url  = rtrim($base_url, '/') . '/cancel_booking?token=' . $cancel_token;
-                                $qr_dir      = $frontendRoot . '/assets/qrcodes/';
-                                if (!is_dir($qr_dir)) { mkdir($qr_dir, 0777, true); }
-                                $qr_file     = $qr_dir . 'qr_booking_' . $booking_id . '.png';
-                                QRcode::png($checkin_url, $qr_file, QR_ECLEVEL_H, 6, 4);
 
                                 if ($payment_method === 'PayMongo Online') {
                                     // PayMongo redirects to success_url verbatim; the return page resolves the session from our server-side binding.
                                     $successUrl       = rtrim($base_url, '/') . '/payment_success.php?booking_id=' . $booking_id;
                                     $cancelPaymentUrl = rtrim($base_url, '/') . '/book.php?step=3&cancelled=1&cancel_token=' . rawurlencode($cancel_token);
-                                    $desc             = '50% Booking Deposit for ' . $db_acc_name . ' (' . $booking_ref . ')';
+                                    $paymentLabel = $fullPayment ? 'Full stay payment' : '50% booking deposit';
+                                    $desc = $paymentLabel . ' for ' . $db_acc_name . ' (' . $booking_ref . ')';
 
                                     $paymongoRes = PayMongoService::createCheckoutSession(
                                         $deposit_amount,
@@ -726,7 +746,8 @@ if (!function_exists('sfbc_handle_book_page')) {
                                         $guest_email,
                                         $guest_phone,
                                         $successUrl,
-                                        $cancelPaymentUrl
+                                        $cancelPaymentUrl,
+                                        $paymentLabel . ' — Santa Fe Beach Club'
                                     );
 
                                     if (!empty($paymongoRes['success']) && !empty($paymongoRes['checkout_url'])) {
@@ -763,9 +784,6 @@ if (!function_exists('sfbc_handle_book_page')) {
                                         if (!$cleaned) {
                                             error_log('Failed PayMongo setup left booking REF-' . (int) $booking_id . ' for manual review.');
                                         }
-                                        if ($cleaned && !empty($qr_file) && is_file($qr_file)) {
-                                            @unlink($qr_file);
-                                        }
                                     }
                                 }
 
@@ -779,8 +797,7 @@ if (!function_exists('sfbc_handle_book_page')) {
                                             $checkin,
                                             $checkout,
                                             $total_amount,
-                                            $cancel_url,
-                                            $checkin_url
+                                            $cancel_url
                                         );
                                     }
 
@@ -807,7 +824,7 @@ if (!function_exists('sfbc_handle_book_page')) {
                                         'nights'            => $nights,
                                         'total_amount'      => $total_amount,
                                         'deposit_amount'    => $deposit_amount,
-                                        'remaining_balance' => $total_amount - $deposit_amount,
+                                        'remaining_balance' => $total_amount,
                                         'discount_amount'   => $discount_amount,
                                         'promo_code'        => $applied_promo_code,
                                         'payment_method'    => $payment_method,
@@ -832,9 +849,6 @@ if (!function_exists('sfbc_handle_book_page')) {
                                 && !empty($booking_id)
                                 && !empty($cancel_token)) {
                                 $cleaned = cleanup_failed_paymongo_booking($conn, (int) $booking_id, $cancel_token);
-                                if ($cleaned && !empty($qr_file) && is_file($qr_file)) {
-                                    @unlink($qr_file);
-                                }
                             }
                             error_log('Booking save failed: ' . $e->getMessage());
                             $error = 'Error saving your booking. Please try again.';
@@ -868,6 +882,9 @@ if (!function_exists('sfbc_handle_book_page')) {
         $bookingApplicationPath   = rtrim(preg_replace('~/frontend$~', '', $bookingScriptDirectory), '/');
 
         return [
+            'stayHours'              => sf_guest_stay_hours($conn),
+            'balanceDeadline'        => $pricing['balance_deadline'],
+            'fullPayment'            => $fullPayment,
             'step'                   => $step,
             'success'                => $success,
             'error'                  => $error,

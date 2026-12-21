@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers/balance_payment_helper.php';
 /**
  * Controller for frontend/invoice.php
  */
@@ -31,15 +32,11 @@ function sfbc_handle_invoice_page(mysqli $conn): array
     $stmt = $conn->prepare("
         SELECT b.*,
                DATEDIFF(b.check_out, b.check_in)  AS nights_calc,
-               COALESCE(r.price_per_night, rt.price, 0) AS nightly_rate,
                d.category AS discount_category,
                d.state AS discount_state,
                d.original_centavos,
                d.total_centavos
         FROM bookings b
-        LEFT JOIN rooms r ON r.id = b.room_id
-        LEFT JOIN room_types rt ON rt.id = b.room_type_id
-            OR (b.room_type_id IS NULL AND rt.name = b.accommodation_name)
         LEFT JOIN booking_discounts d ON d.booking_id = b.id
         WHERE b.id = ?
         LIMIT 1
@@ -64,12 +61,7 @@ function sfbc_handle_invoice_page(mysqli $conn): array
         }
     }
 
-    // Load verified payment totals and latest payment details separately for TiDB compatibility.
-    $sum_stmt = $conn->prepare("SELECT COALESCE(SUM(amount), 0) AS deposit_paid FROM payments WHERE booking_id = ? AND status = 'verified'");
-    $sum_stmt->bind_param("i", $booking_id);
-    $sum_stmt->execute();
-    $sum_row = $sum_stmt->get_result()->fetch_assoc();
-    $sum_stmt->close();
+    $financial = sf_booking_financials($conn, $booking_id);
 
     $pay_stmt = $conn->prepare("SELECT status AS payment_status, payment_method AS payment_method_detail, transaction_id, paid_at FROM payments WHERE booking_id = ? AND status = 'verified' ORDER BY id DESC LIMIT 1");
     $pay_stmt->bind_param("i", $booking_id);
@@ -77,7 +69,7 @@ function sfbc_handle_invoice_page(mysqli $conn): array
     $latest_payment = $pay_stmt->get_result()->fetch_assoc();
     $pay_stmt->close();
 
-    $booking['deposit_paid'] = $sum_row['deposit_paid'] ?? 0;
+    $booking['deposit_paid'] = $financial['amount_paid'];
     $booking['payment_status'] = $latest_payment['payment_status'] ?? null;
     $booking['payment_method_detail'] = $latest_payment['payment_method_detail'] ?? null;
     $booking['transaction_id'] = $latest_payment['transaction_id'] ?? null;
@@ -93,15 +85,12 @@ function sfbc_handle_invoice_page(mysqli $conn): array
     $discount_category = strtolower((string)($booking['discount_category'] ?? ''));
     $discount_label = $discount_category === 'senior' ? 'Senior Citizen Discount (20%)'
         : ($discount_category === 'pwd' ? 'PWD Discount (20%)' : 'Promo Discount');
-    // Discount requests preserve their authoritative original and approved totals,
-    // including any selected extra-person charges.
-    if (!empty($booking['discount_category']) && isset($booking['total_centavos'])) {
-        $total_amount = max(0, (float)$booking['total_centavos'] / 100);
-        $discount_amt = max(0, ((float)$booking['original_centavos'] - (float)$booking['total_centavos']) / 100);
-    } else {
-        $total_amount = max(0, $nights * (float)$booking['nightly_rate'] - $discount_amt);
+    $total_amount = $financial['total_cost'];
+    $remaining_balance = $financial['balance_due'];
+    $fullPayment = $financial['full_payment'];
+    if (isset($booking['original_centavos']) && $total_amount !== null) {
+        $discount_amt = max(0, (float)$booking['original_centavos'] / 100 - $total_amount);
     }
-    $remaining_balance = max(0, $total_amount - $deposit_paid);
 
     $checkin_fmt = date('D, F j, Y', strtotime($booking['check_in']));
     $checkout_fmt = date('D, F j, Y', strtotime($booking['check_out']));
@@ -113,19 +102,14 @@ function sfbc_handle_invoice_page(mysqli $conn): array
               . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
     $checkin_url = $base_url . '/checkin.php?ref=' . urlencode($booking_ref) . '&token=' . urlencode($booking['checkin_token'] ?? '');
 
-    $qr_dir = dirname(__DIR__, 2) . '/frontend/assets/qrcodes/';
-    if (!is_dir($qr_dir)) {
-        @mkdir($qr_dir, 0777, true);
-    }
-    $qr_file = $qr_dir . 'qr_booking_' . $booking['id'] . '.png';
-    if (!file_exists($qr_file)) {
-        QRcode::png($checkin_url, $qr_file, QR_ECLEVEL_H, 6, 4);
-    }
-    $qr_src = 'assets/qrcodes/qr_booking_' . $booking['id'] . '.png?v=' . (file_exists($qr_file) ? filemtime($qr_file) : time());
+    $qr_src = sf_checkin_pass($booking, $checkin_url);
+    $balanceDeadline = sf_balance_deadline_label($conn, $booking);
 
     $autoPrint = isset($_GET['print']) && $_GET['print'] == '1';
 
+    $stayHours = sf_guest_stay_hours($conn);
     return compact(
+        'stayHours',
         'booking',
         'booking_ref',
         'nights',
@@ -141,6 +125,8 @@ function sfbc_handle_invoice_page(mysqli $conn): array
         'checkout_fmt',
         'created_fmt',
         'qr_src',
+        'balanceDeadline',
+        'fullPayment',
         'autoPrint'
     );
 }

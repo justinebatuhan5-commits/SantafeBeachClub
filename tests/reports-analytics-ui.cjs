@@ -6,7 +6,6 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const reportsJs = fs.readFileSync(path.join(root, 'frontend/assets/js/pages/admin-reports.js'), 'utf8');
 const reportsHtml = fs.readFileSync(path.join(root, 'frontend/views/admin_reports/_report_sections.php'), 'utf8');
-const adminReportsPage = fs.readFileSync(path.join(root, 'frontend/admin_reports.php'), 'utf8');
 const dashboardKpiPhp = fs.readFileSync(path.join(root, 'frontend/views/admin_dashboard/_kpi_and_charts.php'), 'utf8');
 const paymentsJs = fs.readFileSync(path.join(root, 'frontend/assets/js/pages/payments.js'), 'utf8');
 const analyticsApiPhp = fs.readFileSync(path.join(root, 'backend/api/analytics_api.php'), 'utf8');
@@ -32,8 +31,8 @@ assert(!analyticsApiPhp.includes('GROUP BY country\n'), 'country-demographics av
 assert(!analyticsApiPhp.includes('GROUP BY reason\n'), 'cancellation-insights avoids TiDB-incompatible GROUP BY alias');
 assert(availabilityPhp.includes('WHERE DATE(p.paid_at) BETWEEN ? AND ?'), 'Payments CSV export supports date range filtering');
 assert(availabilityPhp.includes('WHERE DATE(b.created_at) BETWEEN ? AND ?'), 'Bookings CSV export supports date range filtering');
-assert(adminReportsPage.includes('id="exportBookingsCsvLink"'), 'admin_reports.php exposes #exportBookingsCsvLink');
-assert(adminReportsPage.includes('id="exportPaymentsCsvLink"'), 'admin_reports.php exposes #exportPaymentsCsvLink');
+assert(reportsHtml.includes('id="exportBookingsCsvLink"'), 'Report sections expose #exportBookingsCsvLink');
+assert(reportsHtml.includes('id="exportPaymentsCsvLink"'), 'Report sections expose #exportPaymentsCsvLink');
 console.log('PASS: Proxy query forwarding and date-scoped CSV exports are wired');
 
 // 4. Reports HTML sections and modal elements exist

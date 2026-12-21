@@ -19,6 +19,7 @@ $walkinCountries = array_keys(sf_get_country_calling_codes());
             </div>
 
             <form method="POST" id="walkinForm" action="admin_checkin">
+                <?php echo csrf_field(); ?>
                 <input type="hidden" name="action" value="walkin_checkin">
 
                 <!-- Guest Information -->

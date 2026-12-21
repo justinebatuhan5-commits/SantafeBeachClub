@@ -4,7 +4,7 @@
     <div class="bk-room-box">
         <div class="bk-room-left">
             <h3 class="bk-room-name">1 &times; <?php echo htmlspecialchars($accommodation_name); ?></h3>
-            <div class="bk-room-badge" style="background:<?php echo ($available_rooms === 0) ? '#FEE2E2' : (($available_rooms !== null && $available_rooms <= 3) ? '#FFF7ED' : '#ECFDF5'); ?>; color:<?php echo ($available_rooms === 0) ? '#B91C1C' : (($available_rooms !== null && $available_rooms <= 3) ? '#B45309' : '#15803D'); ?>;">
+            <div class="bk-room-badge" style="background:<?php echo ($available_rooms === 0) ? '#FEE2E2' : (($available_rooms !== null && $available_rooms <= 3) ? '#FFF7ED' : 'var(--available-bg, #ECFDF5)'); ?>; color:<?php echo ($available_rooms === 0) ? '#B91C1C' : (($available_rooms !== null && $available_rooms <= 3) ? '#B45309' : 'var(--green, #15803D)'); ?>;">
                 <?php if ($available_rooms === null): ?>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg>
                     Checking availability...
@@ -20,6 +20,7 @@
                 <?php endif; ?>
             </div>
             <ul class="bk-room-perks">
+                <li>Extras &middot; <?= (int)$extra_adults ?> <?= $extra_adults === 1 ? 'adult' : 'adults' ?>, <?= (int)$extra_children ?> <?= $extra_children === 1 ? 'child' : 'children' ?></li>
                 <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Flexible cancellation <span class="info-icon">i</span></li>
                 <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> <?php echo $has_breakfast ? 'Breakfast included' : 'No breakfast included'; ?></li>
             </ul>
@@ -39,14 +40,14 @@
                 <span class="stay-facts" aria-label="Stay details">
                     <span><?php echo $nights; ?> night<?php echo $nights > 1 ? 's' : ''; ?></span>
                     <span>1 room</span>
-                    <span><?php echo $guests_total; ?> adult<?php echo $guests_total > 1 ? 's' : ''; ?></span>
+                    <span><?php echo $guests_total; ?> guest<?php echo $guests_total > 1 ? 's' : ''; ?></span>
                 </span>
                 <?php if (($pricing['extra_person_total'] ?? 0) > 0): ?>
                     <span style="color:#7C533C; font-weight:600;">(includes <?php echo $pricing['extra_adults']; ?> extra adult<?php echo $pricing['extra_adults'] > 1 ? 's' : ''; ?>)</span>
                 <?php endif; ?>
             </div>
             <?php if ($discount_amount > 0): ?>
-                <div style="font-size:11px; color:#15803D; font-weight:700; margin-top:4px;">Coupon applied: -₱<?php echo number_format($discount_amount, 2); ?></div>
+                <div style="font-size:11px; color:var(--green, #15803D); font-weight:700; margin-top:4px;">Coupon applied: -₱<?php echo number_format($discount_amount, 2); ?></div>
             <?php endif; ?>
         </div>
     </div>
@@ -66,7 +67,7 @@
         <?php endif; ?>
     </div>
     <?php if ($applied_promo_code && $discount_amount > 0): ?>
-        <div style="margin-top:8px; font-size:12px; color:#15803D; font-weight:600;">
+        <div style="margin-top:8px; font-size:12px; color:var(--green, #15803D); font-weight:600;">
             Code <strong><?php echo htmlspecialchars($applied_promo_code); ?></strong> applied! You save ₱<?php echo number_format($discount_amount, 2); ?>.
         </div>
     <?php endif; ?>
@@ -75,5 +76,6 @@
 <div class="bk-actions">
     <a href="rooms" class="btn-bk-back">&larr; Back</a>
     <input type="hidden" name="action" value="go_step_2">
+    <?php include __DIR__ . '/_mobile_amounts.php'; ?>
     <button type="submit" class="btn-bk-next" <?php echo ($available_rooms === 0) ? 'disabled' : ''; ?>>Next &rarr;</button>
 </div>

@@ -80,7 +80,11 @@
         var inv = btn.dataset.inv || '';
         var guest = btn.dataset.guest || '';
         var room = btn.dataset.room || '';
-        var totalCost = parseFloat(btn.dataset.total) || 0;
+        var totalCost = parseFloat(btn.dataset.total);
+        if (!Number.isFinite(totalCost)) {
+            window.alert('Stay total needs front-desk review before printing a receipt.');
+            return;
+        }
         var guestCount = parseInt(btn.dataset.guests, 10) || 0;
         var extraAdults = parseInt(btn.dataset.extraAdults, 10) || 0;
         var extraChildren = parseInt(btn.dataset.extraChildren, 10) || 0;
@@ -142,7 +146,7 @@
         var dateStr = now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
         var timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
         var sep = '<div style="color:#000; letter-spacing:2px;">--------------------------------------</div>';
-        var balance = Math.max(0, d.totalCost - d.totalPaid);
+        var balance = Math.max(0, Math.round((d.totalCost - d.totalPaid) * 100) / 100);
         var includedGuests = Math.max(0, d.guestCount - d.extraAdults - d.extraChildren);
         var guestBreakdown = '<div style="display:flex; justify-content:space-between;"><span>Included Guests:</span><strong>' + includedGuests + '</strong></div>' +
             (d.extraAdults > 0 ? '<div style="display:flex; justify-content:space-between;"><span>Extra Adult' + (d.extraAdults === 1 ? '' : 's') + ':</span><strong>' + d.extraAdults + '</strong></div>' : '') +
@@ -191,7 +195,7 @@
                 (d.discountAmount > 0 ? '<div style="display:flex; justify-content:space-between; color:#666;"><span>Original Stay Cost:</span><strong>' + formatCurrency(d.totalCost + d.discountAmount) + '</strong></div>' : '') +
                 discountRow +
                 '<div style="display:flex; justify-content:space-between; color:#666;"><span>Total Booking Cost:</span><strong>' + formatCurrency(d.totalCost) + '</strong></div>' +
-                (balance > 0.01 ? '<div style="display:flex; justify-content:space-between; color:#d32f2f; margin-top:4px;"><span>Remaining Balance:</span><strong>' + formatCurrency(balance) + '</strong></div>' : '') +
+                (balance > 0 ? '<div style="display:flex; justify-content:space-between; color:#d32f2f; margin-top:4px;"><span>Remaining Balance:</span><strong>' + formatCurrency(balance) + '</strong></div>' : '') +
             '</div>' +
             sep +
             breakdownHtml +
@@ -200,7 +204,7 @@
             '<div style="font-size:22px; font-weight:900; letter-spacing:1px; margin-bottom:8px; color:#7C533C;">' + formatCurrency(d.totalPaid) + '</div>' +
             sep +
             '<div style="text-align:left; margin:8px 0; font-weight:700;">' +
-                (balance > 0.01
+                (balance > 0
                     ? '<div style="display:flex; justify-content:space-between; color:#d32f2f;"><span>Status:</span><strong>PARTIAL / BALANCE DUE</strong></div>'
                     : '<div style="display:flex; justify-content:space-between; color:#2E7D32;"><span>Status:</span><strong>PAID IN FULL</strong></div>') +
             '</div>' +
@@ -218,7 +222,7 @@
         var now = new Date();
         var dateStr = now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
         var timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-        var balance = Math.max(0, d.totalCost - d.totalPaid);
+        var balance = Math.max(0, Math.round((d.totalCost - d.totalPaid) * 100) / 100);
         var includedGuests = Math.max(0, d.guestCount - d.extraAdults - d.extraChildren);
         var guestBreakdown = '<div class="row"><span>Included Guests:</span><strong>' + includedGuests + '</strong></div>' +
             (d.extraAdults > 0 ? '<div class="row"><span>Extra Adult' + (d.extraAdults === 1 ? '' : 's') + ':</span><strong>' + d.extraAdults + '</strong></div>' : '') +
@@ -279,7 +283,7 @@
                 (d.discountAmount > 0 ? '<div class="row"><span>Original Stay Cost:</span><strong>' + formatCurrency(d.totalCost + d.discountAmount) + '</strong></div>' : '') +
                 discountRow +
                 '<div class="row"><span>Total Cost:</span><strong>' + formatCurrency(d.totalCost) + '</strong></div>' +
-                (balance > 0.01 ? '<div class="row" style="color:#d32f2f;"><span>Remaining Balance:</span><strong>' + formatCurrency(balance) + '</strong></div>' : '') +
+                (balance > 0 ? '<div class="row" style="color:#d32f2f;"><span>Remaining Balance:</span><strong>' + formatCurrency(balance) + '</strong></div>' : '') +
                 '<div class="sep">' + sep + '</div>' +
                 breakdownHtml +
                 '<div class="sep">' + sep + '</div>' +
@@ -288,7 +292,7 @@
                     '<div class="total-amount">' + formatCurrency(d.totalPaid) + '</div>' +
                 '</div>' +
                 '<div class="sep">' + sep + '</div>' +
-                '<div class="row"><span>Status:</span><strong>' + (balance > 0.01 ? 'PARTIAL / BALANCE DUE' : 'PAID IN FULL') + '</strong></div>' +
+                '<div class="row"><span>Status:</span><strong>' + (balance > 0 ? 'PARTIAL / BALANCE DUE' : 'PAID IN FULL') + '</strong></div>' +
                 '<div class="sep">' + sep + '</div>' +
                 '<div class="row"><span>Staff:</span><strong>' + Security.escapeHTML(RECEPTIONIST_NAME) + '</strong></div>' +
                 '<script>window.onload = function() { window.print(); }<' + '/script>' +

@@ -34,7 +34,7 @@
 
                 <div class="lf-group">
                     <label for="booking_ref">Booking Reference</label>
-                    <input type="text" id="booking_ref" name="booking_ref" placeholder="REF-001" required autocomplete="off"
+                    <input type="text" id="booking_ref" name="booking_ref" value="<?= htmlspecialchars((string)($_GET['ref'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="REF-001" required autocomplete="off"
                            style="text-transform: uppercase; letter-spacing: 1px;">
                     <p class="lf-hint">Found in your booking confirmation email (e.g. REF-042)</p>
                 </div>

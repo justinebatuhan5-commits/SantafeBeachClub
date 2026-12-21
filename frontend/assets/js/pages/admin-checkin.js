@@ -421,7 +421,9 @@
                         <div class="row"><span>Payment Type:</span><strong>${Security.escapeHTML(receipt.method)}</strong></div>
                         <div class="row"><span>Ref/Txn #:</span><strong>${Security.escapeHTML(receipt.txn)}</strong></div>
                         <div class="sep">${sep}</div>
-                        <div class="row"><span>Amount Due:</span><strong>${fmt(receipt.amountDue)}</strong></div>
+                        <div class="row"><span>Stay total</span><strong>${receipt.total == null ? "Review required" : fmt(receipt.total)}</strong></div>
+                        <div class="row"><span>Remaining</span><strong>${receipt.balance == null ? "Review required" : fmt(receipt.balance)}</strong></div>
+                        <div class="row"><span>Payment</span><strong>${fmt(receipt.amountDue)}</strong></div>
                         <div class="row"><span>Amount Tendered:</span><strong>${fmt(receipt.tendered)}</strong></div>
                         <div class="row"><span>Change:</span><strong>${fmt(receipt.change)}</strong></div>
                         <div class="sep">${sep}</div>

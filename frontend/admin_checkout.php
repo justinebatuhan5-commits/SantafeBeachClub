@@ -4,7 +4,7 @@ require_once __DIR__ . '/../backend/config/db.php';
 require_once __DIR__ . '/../backend/helpers/checkout_notification_helper.php';
 require_once __DIR__ . '/../backend/controllers/checkout_controller.php';
 
-$checkoutData = sfbc_handle_checkout_page($conn, 'admin_checkout', true, false);
+$checkoutData = sfbc_handle_checkout_page($conn, 'admin_checkout', true);
 ?>
 <!DOCTYPE html>
 <html lang="en">

@@ -22,6 +22,7 @@ extract($bookView, EXTR_SKIP);
     <script src="assets/js/security.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/security.js'); ?>" defer></script>
     <script src="assets/js/site-dialog.js?v=1"></script>
     <?php require __DIR__ . '/partials/_responsive.php'; ?>
+    <link rel="stylesheet" href="assets/css/mobile-guest.css?v=<?= filemtime(__DIR__ . '/assets/css/mobile-guest.css') ?>" media="screen and (max-width: 767px)">
 </head>
 <body class="booking-flow-page">
 
@@ -87,6 +88,15 @@ extract($bookView, EXTR_SKIP);
             </div>
         <?php endif; ?>
 
+        <?php if ($step === 2 || $step === 3): ?>
+            <a class="stay-review" href="#stay-summary" style="display:none">
+                <span>
+                    <strong><?= htmlspecialchars($accommodation_name, ENT_QUOTES, 'UTF-8') ?></strong>
+                    <?= htmlspecialchars($checkin_fmt . ' – ' . $checkout_fmt, ENT_QUOTES, 'UTF-8') ?>
+                </span>
+                <span>View total</span>
+            </a>
+        <?php endif; ?>
         <div class="bk-columns">
             <div class="bk-main">
                 <form method="POST" action="book" enctype="multipart/form-data">
@@ -122,6 +132,7 @@ extract($bookView, EXTR_SKIP);
         'checkinYear'     => (int) date('Y', strtotime($checkin)),
         'checkinMonth'    => (int) date('n', strtotime($checkin)),
         'guests'          => (int) $guests,
+        'extraAdults'     => (int) $extra_adults,
         'applicationPath' => $bookingApplicationPath,
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES); ?>;
     </script>

@@ -76,7 +76,7 @@ function getAvailableRooms(PDO $pdo, int $roomTypeId, string $checkIn, string $c
 
 // $staffStatus must only be supplied by an authenticated, CSRF-protected staff endpoint.
 // Public request data never controls the initial booking status.
-function createBooking(PDO $pdo, array $data, string $staffStatus = 'Pending'): array
+function createBooking(PDO $pdo, array $data, string $staffStatus = 'Pending', ?mysqli $pricingDb = null): array
 {
     $roomTypeId = (int) ($data['room_type_id'] ?? 0);
     $checkIn = $data['check_in'] ?? '';
@@ -197,9 +197,10 @@ function createBooking(PDO $pdo, array $data, string $staffStatus = 'Pending'): 
         // Allow caller to override the detected type if explicitly provided
         $resolvedGuestType = ($data['guest_type'] ?? '') !== '' ? $data['guest_type'] : $autoGuestType;
 
+        $quotedTotal = $pricingDb ? calculateStayPricing($pricingDb, $roomTypeName, $checkIn, $checkOut, null, (int)($data['guests_count'] ?? 1), -1, (int)$roomId)['total_amount'] : null;
         $insertStmt = $pdo->prepare(
-            'INSERT INTO bookings (room_type_id, guest_type, check_in, check_out, guests_count, room_id, accommodation_name, eta, status, guest_name, guest_email, guest_phone, guest_country)
-             VALUES (:room_type_id, :guest_type, :check_in, :check_out, :guests_count, :room_id, :accommodation_name, :eta, :status, :guest_name, :guest_email, :guest_phone, :guest_country)'
+            'INSERT INTO bookings (room_type_id, guest_type, check_in, check_out, guests_count, room_id, accommodation_name, eta, status, guest_name, guest_email, guest_phone, guest_country, quoted_total)
+             VALUES (:room_type_id, :guest_type, :check_in, :check_out, :guests_count, :room_id, :accommodation_name, :eta, :status, :guest_name, :guest_email, :guest_phone, :guest_country, :quoted_total)'
         );
         $insertStmt->execute([
             ':room_type_id' => $roomTypeId,
@@ -214,6 +215,7 @@ function createBooking(PDO $pdo, array $data, string $staffStatus = 'Pending'): 
             ':guest_name' => $guestName,
             ':guest_email' => $guestEmail !== '' ? $guestEmail : null,
             ':guest_phone' => $guestPhone !== '' ? substr($guestPhone, 0, 20) : null,
+            ':quoted_total' => $quotedTotal,
             ':guest_country' => substr($guestCountry, 0, 100),
         ]);
 

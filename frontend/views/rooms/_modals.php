@@ -67,7 +67,7 @@
             </div>
 
             <div class="avail-modal-footer">
-                <p class="avail-modal-hint">Select any green date to switch your stay and continue booking this room type.</p>
+                <p class="avail-modal-hint">Select an available date to switch your stay and continue booking this room type.</p>
                 <div class="avail-legend">
                     <div class="avail-legend-item"><span class="legend-dot legend-dot--avail"></span> Available (Click to select)</div>
                     <div class="avail-legend-item"><span class="legend-dot legend-dot--sold"></span> Sold Out</div>
@@ -95,8 +95,8 @@
                     <span class="rooms-assurance-icon" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                     </span>
-                    <h3>50% Deposit Holds Your Stay</h3>
-                    <p>Lock in your beachfront accommodation with a clear 50% booking deposit and settle the remaining balance at the resort.</p>
+                    <h3>Payment at checkout</h3>
+                    <p>Pay a 50% deposit for advance bookings. After the balance cutoff, pay in full. Review your schedule at checkout.</p>
                 </article>
                 <article class="rooms-assurance-card">
                     <span class="rooms-assurance-icon" aria-hidden="true">

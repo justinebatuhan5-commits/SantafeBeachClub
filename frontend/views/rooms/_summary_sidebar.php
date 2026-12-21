@@ -28,7 +28,7 @@
                         <span>Selected rooms</span>
                         <a href="#" class="bs-clear-link" id="bs-clear-link" onclick="clearSelection(event)">Clear selection</a>
                     </div>
-                    <div class="bs-room-placeholder" id="bs-placeholder">Choose a room to preview your stay total and deposit.</div>
+                    <div class="bs-room-placeholder" id="bs-placeholder">Choose a room to preview your stay total and payment.</div>
                     <div class="bs-selected-rooms" id="bs-selected-rooms" style="display:none;"></div>
                 </div>
 
@@ -38,7 +38,7 @@
                         <span class="bs-total-amount" id="bs-total">&#8369; 0.00</span>
                     </div>
                     <div class="bs-deposit-pill" id="bs-deposit-pill" style="display:none;">
-                        <span>50% Deposit Due</span>
+                        <span><?= $fullPayment ? 'Estimated full payment' : 'Estimated 50% deposit' ?></span>
                         <span id="bs-deposit-amount">&#8369; 0.00</span>
                     </div>
                     <div class="bs-tax-note">Price includes all taxes and fees</div>

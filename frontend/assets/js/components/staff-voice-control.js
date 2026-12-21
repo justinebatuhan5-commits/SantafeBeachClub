@@ -960,6 +960,10 @@
 
             this._setState('connecting', isResume ? 'Reconnecting...' : 'Connecting...', 'Preparing microphone...');
 
+            // Unlock playback AudioContext synchronously inside the user-click gesture
+            // BEFORE awaiting getUserMedia() or worklet fetches so Chrome/Edge never leaves it suspended.
+            this._primePlaybackContextSync();
+
             try {
                 await this._ensureAudioPipelines();
             } catch (err) {
@@ -1483,6 +1487,24 @@
         }
 
         // ─── Web Audio Capture & 24kHz Gapless Playback Pipeline ─────────────
+        _primePlaybackContextSync() {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
+                try {
+                    // Use the hardware's native sample rate (voice-playback-worklet.js and
+                    // AudioBufferSourceNode both resample 24kHz PCM cleanly). Forcing 24000 Hz
+                    // on Windows WASAPI/Bluetooth devices while mic capture is active can produce silence.
+                    this.playbackCtx = new AudioCtx({ latencyHint: 'playback' });
+                } catch {
+                    this.playbackCtx = new AudioCtx();
+                }
+            }
+            if (this.playbackCtx.state === 'suspended') {
+                this.playbackCtx.resume().catch(() => {});
+            }
+        }
+
         async _ensureAudioPipelines() {
             const cfg = window.SFBC_STAFF_AI_CONFIG || {};
             const workletUrl = cfg.voiceWorkletUrl || 'assets/js/components/voice-audio-worklet.js';
@@ -1566,7 +1588,7 @@
 
             if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
                 try {
-                    this.playbackCtx = new AudioCtx({ sampleRate: 24000, latencyHint: 'playback' });
+                    this.playbackCtx = new AudioCtx({ latencyHint: 'playback' });
                 } catch {
                     this.playbackCtx = new AudioCtx();
                 }
@@ -1577,6 +1599,7 @@
 
             if (!this.playbackGain) {
                 this.playbackGain = this.playbackCtx.createGain();
+                this.playbackGain.gain.value = this.isSpeakerMuted ? 0 : 0.94;
                 this.playbackAnalyser = this.playbackCtx.createAnalyser();
                 this.playbackAnalyser.fftSize = 256;
                 this.playbackAnalyser.smoothingTimeConstant = 0.68;
@@ -1597,6 +1620,8 @@
                 try {
                     await this.playbackCtx.audioWorklet.addModule(playbackWorkletUrl);
                     this.playbackWorklet = new AudioWorkletNode(this.playbackCtx, 'sfbc-pcm-playback-processor', {
+                        numberOfInputs: 0,
+                        numberOfOutputs: 1,
                         outputChannelCount: [1],
                         processorOptions: { inputSampleRate: 24000 },
                     });
@@ -1913,6 +1938,10 @@
         _applySpeakerGain() {
             if (this.playbackGain && this.playbackCtx) {
                 const target = this.isSpeakerMuted ? 0 : 0.94;
+                if (this.playbackCtx.state !== 'running') {
+                    this.playbackGain.gain.value = target;
+                    return;
+                }
                 try {
                     this.playbackGain.gain.setTargetAtTime(target, this.playbackCtx.currentTime, 0.02);
                 } catch {

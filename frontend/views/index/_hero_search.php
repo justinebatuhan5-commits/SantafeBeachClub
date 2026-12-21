@@ -118,7 +118,7 @@
                             <span class="home-policy-check" aria-hidden="true">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                             </span>
-                            Reserve with a 50% deposit. Remaining balance is due 24 hours before arrival.
+                            Pay a 50% deposit for advance bookings. After the balance cutoff, full payment is due at checkout.
                         </p>
                         <a href="my_booking" class="home-search-lookup">Already booked? Manage Booking <span aria-hidden="true">&rarr;</span></a>
                     </div>

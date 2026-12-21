@@ -36,6 +36,7 @@ extract(sfbc_handle_my_booking_page($conn), EXTR_SKIP);
 </head>
 <body class="booking-page<?php echo !$booking ? ' booking-lookup-page' : ' booking-account-page'; ?>">
 
+<?php $active_nav = 'my_booking'; require __DIR__ . '/partials/_mobile_guest.php'; ?>
 <div class="portal-wrapper">
     <div class="booking-slideshow" aria-hidden="true">
         <div class="booking-slide"></div>

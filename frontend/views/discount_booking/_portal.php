@@ -1,3 +1,4 @@
+<?php $fullPayment = (int)$d['deposit_centavos'] === (int)$d['total_centavos']; ?>
 <main class="discount-shell">
     <a href="index.php">Santa Fe Beach Club</a>
     <h1>Your booking &amp; payment</h1>
@@ -7,10 +8,10 @@
     <?php if ($error): ?><div class="discount-note discount-error" role="alert"><?= dh($error) ?></div><?php endif ?>
 
     <section class="discount-card">
-        <span class="discount-status"><?= dh($d['state']) ?></span>
+        <span class="discount-status"><?= dh($fullPayment && $d['state'] === 'Awaiting Deposit' ? 'Awaiting full payment' : $d['state']) ?></span>
         <p><?= dh($d['guest_name']) ?> · <?= dh($d['check_in']) ?> to <?= dh($d['check_out']) ?></p>
         <?php if ($d['state'] !== 'Confirmed'): ?>
-            <p>Room hold deadline: <strong><?= dh($d['hold_until']) ?> (Philippine time)</strong>. Approval and a verified deposit are required to confirm your reservation.</p>
+            <p>Room hold deadline: <strong><?= dh($d['hold_until']) ?> (Philippine time)</strong>. Approval and verified payment are required to confirm your reservation.</p>
         <?php endif ?>
         <?php if ($d['note']): ?><p>Staff message: <?= nl2br(dh($d['note'])) ?></p><?php endif ?>
         <p><a href="<?= dh(discount_link($d)) ?>">Your private booking link</a> — save it and keep it private.</p>
@@ -22,15 +23,18 @@
             <div class="discount-money"><span>Original entire-room amount</span><strong>₱ <?= number_format($d['original_centavos'] / 100, 2) ?></strong></div>
             <div class="discount-money"><span><?= $d['total_centavos'] < $d['original_centavos'] ? '20% Senior Citizen / PWD discount' : 'Discount' ?></span><strong>−₱ <?= number_format(($d['original_centavos'] - $d['total_centavos']) / 100, 2) ?></strong></div>
             <div class="discount-money"><span>Total</span><strong>₱ <?= number_format($d['total_centavos'] / 100, 2) ?></strong></div>
-            <div class="discount-money"><span>50% deposit</span><strong>₱ <?= number_format($d['deposit_centavos'] / 100, 2) ?></strong></div>
+            <div class="discount-money"><span><?= $fullPayment ? 'Full payment' : '50% deposit' ?></span><strong>₱ <?= number_format($d['deposit_centavos'] / 100, 2) ?></strong></div>
             <div class="discount-money"><span>Verified payments</span><strong>₱ <?= number_format($paid / 100, 2) ?></strong></div>
-            <p>Remaining total: ₱ <?= number_format(max(0, $d['total_centavos'] - $paid) / 100, 2) ?>.<br>Balance due <?= dh(date('d M Y', strtotime($d['check_in'] . ' -1 day'))) ?>.</p>
+            <p>Remaining total: ₱ <?= number_format(max(0, $d['total_centavos'] - $paid) / 100, 2) ?>.<?php if ($paid < $d['total_centavos']): ?><br><?= $fullPayment ? 'Full payment is required after approval.' : 'Balance due ' . dh($balanceDeadline) . '.' ?><?php endif ?></p>
         </section>
 
         <section class="discount-card">
             <h2>Next step</h2>
             <?php if ($pending && !in_array($d['state'], ['Expired', 'Cancelled'], true)): ?>
-                <p><?= $pending['checkout_url'] ? 'Your secure checkout is ready.' : 'Your receipt is awaiting staff verification. Please do not pay again.' ?></p>
+                <p><?= $pending['checkout_url'] ? 'Your secure checkout is ready.' : 'Awaiting verification. Please do not pay again.' ?></p>
+                <?php if (!$pending['checkout_url']): ?>
+                    <a href="my_booking?ref=REF-<?= (int)$id ?>">Track booking REF-<?= (int)$id ?></a>
+                <?php endif; ?>
                 <?php if ($pending['checkout_url']): ?>
                     <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px;">
                         <a class="discount-button" href="<?= dh($pending['checkout_url']) ?>">Continue payment</a>
@@ -48,15 +52,15 @@
                 <div style="background:#eef7f2; border:1px solid #c3e2d1; border-radius:12px; padding:20px; text-align:center;">
                     <div style="width:48px; height:48px; margin:0 auto 12px; border-radius:50%; background:#dcfce7; color:#166534; display:flex; align-items:center; justify-content:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
                     <h3 style="margin:0 0 8px 0; color:#165e48;">Reservation Confirmed</h3>
-                    <p style="margin:0 0 12px 0; color:var(--ink); font-size:15px;">Your 50% deposit has been verified and your room is reserved.</p>
+                    <p style="margin:0 0 12px 0; color:var(--ink); font-size:15px;">Your payment has been verified and your room is reserved.</p>
                     <div style="background:#fff; border:1px solid #dce6df; border-radius:8px; padding:12px; margin-top:10px; font-size:14px; text-align:left;">
                         <div><strong>Remaining Balance:</strong> ₱ <?= number_format(max(0, $d['total_centavos'] - $paid) / 100, 2) ?></div>
-                        <div style="color:var(--muted); margin-top:4px;">Please settle this remaining balance at the <strong>front desk during check-in</strong>.</div>
+                        <?php if ($paid < $d['total_centavos']): ?><div>Balance due <?= dh($balanceDeadline) ?>.</div><?php endif ?>
                     </div>
                 </div>
             <?php elseif (in_array($d['state'], ['Awaiting Deposit'], true) && discount_due($conn, $d) > 0): ?>
                 <p>Amount due now: <strong>₱ <?= number_format(discount_due($conn, $d) / 100, 2) ?></strong></p>
-                <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="pay"><input type="hidden" name="method" value="PayMongo Online"><button>Pay <?= $d['state'] === 'Confirmed' ? 'Balance' : 'Deposit' ?> with PayMongo</button></form>
+                <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="pay"><input type="hidden" name="method" value="PayMongo Online"><button>Pay <?= $fullPayment ? 'in full' : 'deposit' ?> with PayMongo</button></form>
                 <?php if ($gcash || $bank): ?>
                     <details open>
                         <summary>GCash / bank transfer</summary>

@@ -100,7 +100,7 @@ function pm_confirm_checkout(mysqli $db, int $bookingId, string $sessionId, arra
         pm_query($db, "UPDATE bookings SET status = 'Confirmed' WHERE id = ?", [$bookingId]);
         if (($payment['purpose'] ?? 'deposit') === 'balance') {
             $financial = sf_booking_financials($db, $bookingId);
-            if ($financial && $financial['balance_due'] <= 0.009) {
+            if (isset($financial['balance_due']) && $financial['balance_due'] <= 0.009) {
                 pm_query($db, "UPDATE bookings SET balance_status='paid',balance_paid_at=NOW() WHERE id=?", [$bookingId]);
             } else {
                 pm_query($db, "UPDATE bookings SET balance_status='balance_pending' WHERE id=?", [$bookingId]);

@@ -21,7 +21,7 @@ if ($result && $result->num_rows > 0) {
         $payment_id = $row['id'];
         
         // Update to earned
-        $updateStmt = $conn->prepare("UPDATE payments SET accounting_status = 'earned' WHERE id = ?");
+        $updateStmt = $conn->prepare("UPDATE payments SET accounting_status = 'earned' WHERE id = ? AND status='verified' AND accounting_status='deferred'");
         $updateStmt->bind_param("i", $payment_id);
         $updateStmt->execute();
         $count++;

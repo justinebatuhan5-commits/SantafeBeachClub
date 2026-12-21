@@ -71,6 +71,9 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('regularSummaryTotal').style.display = requested ? 'none' : '';
             document.getElementById('regularSummaryDeposit').style.display = requested ? 'none' : '';
             document.getElementById('discountSummary').hidden = !requested;
+            document.querySelectorAll('.bk-mobile-amounts strong').forEach(function(amount) {
+                amount.textContent = '₱' + (requested ? amount.dataset.estimate : amount.dataset.regular);
+            });
             ['eligibleGuest', 'discountId', 'discountConsent'].forEach(function(id) {
                 var input = document.getElementById(id);
                 input.disabled = !requested;
@@ -346,11 +349,18 @@ function showFileError(input, errorDiv, message) {
             var roomType    = roomTypeEl ? roomTypeEl.value : (cfg.roomType || 'standard_room');
             var includedCap = (['beach_villa', 'standard_king'].indexOf(roomType) !== -1) ? 4 : 2;
             var baseGuests  = Math.min(adults, includedCap);
+            // Preserve explicit extras when editing children or applying an unchanged room.
             var extraAdults = Math.max(0, adults - includedCap);
+            if (roomType === cfg.roomType && adults === cfg.guests + cfg.extraAdults) {
+                baseGuests = cfg.guests;
+                extraAdults = cfg.extraAdults;
+            }
             var params      = new URLSearchParams(window.location.search);
             params.set('step', '1');
             params.set('guests', baseGuests);
-            params.set('extra_adults', extraAdults);
+            if (roomType !== cfg.roomType) params.set('room_id', '0');
+            params.set('extra_adults', roomType === cfg.roomType ? extraAdults : 0);
+            params.set('extra_children', roomType === cfg.roomType ? document.getElementById('editChildren').value : 0);
             params.set('checkin', cfg.checkin || '');
             params.set('checkout', cfg.checkout || '');
             params.set('room_type', roomType);
@@ -469,9 +479,9 @@ function showFileError(input, errorDiv, message) {
                     var isSelected = (dateKey === selectedCheckIn || dateKey === selectedCheckOut);
                     var isInRange = (selectedCheckIn && selectedCheckOut && dateKey > selectedCheckIn && dateKey < selectedCheckOut);
 
-                    var bg = '#ECFDF5';
-                    var border = '#A7F3D0';
-                    var textColor = '#065F46';
+                    var bg = 'var(--available-bg, #ECFDF5)';
+                    var border = 'var(--available-border, #A7F3D0)';
+                    var textColor = 'var(--available-text, #065F46)';
                     var badgeText = item.available + ' left';
 
                     if (item.is_past) {

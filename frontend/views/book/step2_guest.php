@@ -97,5 +97,6 @@
 <div class="bk-actions">
     <a href="book?step=1" class="btn-bk-back">&larr; Back</a>
     <input type="hidden" name="action" value="go_step_3">
+    <?php include __DIR__ . '/_mobile_amounts.php'; ?>
     <button type="submit" class="btn-bk-next">Next &rarr;</button>
 </div>

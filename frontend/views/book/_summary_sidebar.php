@@ -1,5 +1,5 @@
 <!-- RIGHT SIDEBAR (SUMMARY) -->
-<aside class="bk-sidebar">
+<aside class="bk-sidebar" id="stay-summary">
     <!-- Dark branded header -->
     <div class="bk-sidebar-header">
         <span class="bk-sb-kicker">Reservation Summary</span>
@@ -13,22 +13,23 @@
         <div class="bk-sb-dates">
             <div class="bk-sb-dcol">
                 <div class="bk-sb-dmain"><?php echo $checkin_fmt; ?></div>
-                <div class="bk-sb-dsub">Check-in &middot; 13:30</div>
+                <div class="bk-sb-dsub">Check-in &middot; <?= $stayHours['checkin_time'] ?></div>
             </div>
             <div class="bk-sb-darrow">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </div>
             <div class="bk-sb-dcol">
                 <div class="bk-sb-dmain"><?php echo $checkout_fmt; ?></div>
-                <div class="bk-sb-dsub">Check-out &middot; 11:00</div>
+                <div class="bk-sb-dsub">Check-out &middot; <?= $stayHours['checkout_time'] ?></div>
             </div>
         </div>
 
         <div class="bk-sb-meta">
+            <small>Extras &middot; <?= (int)$extra_adults ?> <?= $extra_adults === 1 ? 'adult' : 'adults' ?>, <?= (int)$extra_children ?> <?= $extra_children === 1 ? 'child' : 'children' ?></small>
             <span class="stay-facts" aria-label="Stay details">
                 <span><?php echo $nights; ?> night<?php echo $nights > 1 ? 's' : ''; ?></span>
                 <span>1 room</span>
-                <span><?php echo $guests_total; ?> adult<?php echo $guests_total > 1 ? 's' : ''; ?></span>
+                <span><?php echo $guests_total; ?> guest<?php echo $guests_total > 1 ? 's' : ''; ?></span>
             </span>
         </div>
 
@@ -59,7 +60,7 @@
         <?php endif; ?>
 
         <?php if ($discount_amount > 0): ?>
-        <div class="bk-sb-room-row" style="color:#15803D; font-weight:700; font-size:12.5px;">
+        <div class="bk-sb-room-row" style="color:var(--green, #15803D); font-weight:700; font-size:12.5px;">
             <span>Promo (<?php echo htmlspecialchars($applied_promo_code); ?>)</span>
             <span>-₱ <?php echo number_format($discount_amount, 2); ?></span>
         </div>
@@ -67,7 +68,7 @@
 
         <div class="bk-sb-room-detail">
             <strong>1 &times; <?php echo htmlspecialchars($accommodation_name); ?></strong>
-            <?php echo $guests_total; ?> adult<?php echo $guests_total > 1 ? 's' : ''; ?>
+            <?php echo $guests_total; ?> guest<?php echo $guests_total > 1 ? 's' : ''; ?>
             <?php if ($has_breakfast): ?><br><span style="color:var(--green); font-size:12px; font-weight:600;">Breakfast included</span><?php endif; ?>
         </div>
 
@@ -77,7 +78,7 @@
         </div>
 
         <div class="bk-sb-deposit-pill" id="regularSummaryDeposit">
-            <span>50% Deposit Due</span>
+            <span><?= $fullPayment ? 'Full payment due now' : '50% deposit due now' ?></span>
             <span>₱ <?php echo number_format($deposit_amount, 2); ?></span>
         </div>
 

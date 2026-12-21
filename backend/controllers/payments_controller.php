@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers/balance_payment_helper.php';
 
 /**
  * Payments page controller: POST mutations, billing rows, action history, and verified breakdown map.
@@ -57,6 +58,7 @@ function sfbc_payments_handle_post(mysqli $conn): void
 
         // Automatically dispatch confirmation email with check-in QR code pass
         if ($verified_booking_id > 0) {
+            sf_refresh_balance_status($conn, $verified_booking_id);
             $stmt = $conn->prepare("SELECT guest_name, guest_email, accommodation_name, check_in, check_out, cancellation_token, checkin_token FROM bookings WHERE id = ? LIMIT 1");
             $stmt->bind_param("i", $verified_booking_id);
             $stmt->execute();
@@ -306,10 +308,9 @@ function sfbc_handle_payments_page(mysqli $conn): array
             d.category as discount_category,
             d.total_centavos as discounted_total_centavos,
             DATEDIFF(b.check_out, b.check_in) as nights,
-            r.price_per_night
+            b.quoted_total
         FROM payments p
         LEFT JOIN bookings b ON p.booking_id = b.id
-        LEFT JOIN rooms r ON b.room_id = r.id
         LEFT JOIN booking_discounts d ON d.booking_id = b.id
         ORDER BY p.id DESC
     ");
@@ -349,15 +350,9 @@ function sfbc_handle_payments_page(mysqli $conn): array
             }
 
             $nights = max(1, intval($row['nights'] ?? 1));
-            $pricePerNight = floatval($row['price_per_night'] ?? 0);
             $discountAmount = max(0, (float)($row['discount_amount'] ?? 0));
             $discountedTotal = isset($row['discounted_total_centavos']) ? ((float)$row['discounted_total_centavos'] / 100) : null;
-            $bookingTotal = $discountedTotal !== null
-                ? $discountedTotal
-                : (($pricePerNight > 0) ? max(0, ($pricePerNight * $nights) - $discountAmount) : $rawAmount);
-            if ($bookingTotal < $rawAmount) {
-                $bookingTotal = $rawAmount;
-            }
+            $bookingTotal = isset($row['quoted_total']) ? (float)$row['quoted_total'] : $discountedTotal;
 
             $bookingIdInt = (int)($row['booking_id'] ?? 0);
             $checkInRaw = (string)($row['check_in'] ?? '');

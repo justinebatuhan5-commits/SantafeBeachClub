@@ -1,3 +1,4 @@
+<input type="hidden" name="reviewed_amount" value="<?= (int)round($deposit_amount * 100) ?>">
 <div class="bk-card bk-discount-card">
     <h2 class="bk-card-title">Senior Citizen / PWD discount</h2>
     <p class="bk-card-sub">Applicable to valid Senior Citizen or PWD ID holders upon front desk verification.</p>
@@ -10,7 +11,7 @@
     </select>
     <div id="discountFields" hidden>
         <p>20% applies to the entire room booking after staff verifies eligibility. Promo codes cannot be combined. Estimated total: <strong>₱ <?php echo number_format(round($pricing['subtotal'] * .8, 2), 2); ?></strong>. No payment is collected now.</p>
-        <p>Your room is held for up to <?php echo max(1, min(72, (int) (getenv('DISCOUNT_HOLD_HOURS') ?: 24))); ?> hours, or until arrival time if earlier. Staff approval and a verified 50% deposit are required to confirm your booking.</p>
+        <p>Your room is held for up to <?php echo max(1, min(72, (int) (getenv('DISCOUNT_HOLD_HOURS') ?: 24))); ?> hours, or until arrival time if earlier. After approval, <?= $fullPayment ? 'pay the full discounted total' : 'pay a 50% deposit' ?> to confirm your booking.</p>
         <label for="eligibleGuest">Full name of eligible staying guest</label>
         <input class="bk-input" id="eligibleGuest" name="eligible_guest" maxlength="150" disabled>
         <label for="discountId">Valid Senior Citizen / PWD ID (JPG or PNG, maximum 2 MB)</label>
@@ -29,8 +30,8 @@
 <div class="bk-card">
     <div class="bk-card-header-flex">
         <div>
-            <h2 class="bk-card-title" style="margin:0;">Pay 50% Deposit With</h2>
-            <p class="bk-card-sub" style="margin:6px 0 0;">Select your preferred method to settle the 50% reservation deposit.</p>
+            <h2 class="bk-card-title" style="margin:0;"><?= $fullPayment ? 'Pay in full' : 'Pay a 50% deposit' ?></h2>
+            <p class="bk-card-sub" style="margin:6px 0 0;"><?= $fullPayment ? 'The balance cutoff has passed. The full stay cost is due now.' : 'Choose how to pay your deposit. The remaining balance is due ' . htmlspecialchars($balanceDeadline) . '.' ?></p>
         </div>
     </div>
 
@@ -80,7 +81,7 @@
             <span class="bk-pay-badge bk-pay-badge--manual">Manual Verification</span>
         </label>
         <div id="bank-form" class="bk-card-form" style="display:none;">
-            <p style="font-size:13.5px; color:#4A3E36; margin:0; line-height:1.55;">Please transfer the 50% deposit amount (<strong>₱ <?php echo number_format($deposit_amount, 2); ?></strong>) to our BDO account below.</p>
+            <p style="font-size:13.5px; color:#4A3E36; margin:0; line-height:1.55;">Please transfer the amount due now (<strong>₱ <?php echo number_format($deposit_amount, 2); ?></strong>) to our BDO account below.</p>
             <div class="bk-pay-infobox">
                 <div style="font-size:13px; color:#6E6259; margin-bottom:5px;">Bank Name: <strong style="color:#2B2420;">BDO (Banco de Oro)</strong></div>
                 <div style="font-size:13px; color:#6E6259; margin-bottom:5px;">Account Name: <strong style="color:#2B2420;">Santa Fe Beach Club</strong></div>
@@ -189,23 +190,25 @@
     <h2 class="bk-card-title">Payment schedule</h2>
     <div class="bk-schedule-row">
         <div>
-            <span>Deposit due now</span>
-            <span class="bk-schedule-sub">50% deposit required to confirm your reservation</span>
+            <span><?= $fullPayment ? 'Full payment due now' : 'Deposit due now' ?></span>
+            <span class="bk-schedule-sub"><?= $fullPayment ? 'No balance remains once payment is verified.' : '50% deposit required to confirm your reservation' ?></span>
         </div>
         <span class="bk-amt">₱ <?php echo number_format($deposit_amount, 2); ?></span>
     </div>
+    <?php if (!$fullPayment): ?>
     <div class="bk-schedule-row bk-schedule-row--due">
         <div>
-            <span>Balance due on <?php echo date('d M Y', strtotime($checkin . ' -1 day')); ?></span>
+            <span>Balance due <?= htmlspecialchars($balanceDeadline) ?></span>
             <span class="bk-schedule-sub">Remaining room balance (₱ <?php echo number_format($total_amount - $deposit_amount, 2); ?>) &bull; Payment convenience fee: ₱ 0.00</span>
         </div>
         <span class="bk-amt">₱ <?php echo number_format($total_amount - $deposit_amount, 2); ?></span>
     </div>
+    <?php endif; ?>
 </div>
 
 <div class="bk-card">
     <h2 class="bk-card-title">Booking Policies</h2>
-    <p class="bk-policy-intro">Please review the stay policies, deposit deadlines, and check-in guidelines before confirming.</p>
+    <p class="bk-policy-intro">Please review the stay policies, payment deadlines, and check-in guidelines before confirming.</p>
     <div class="bk-policy-box">
         <div class="bk-policy-room-title"><?php echo htmlspecialchars($accommodation_name, ENT_QUOTES, 'UTF-8'); ?></div>
         <div class="bk-policy-grid">
@@ -214,16 +217,16 @@
                 <p>If cancelled, modified, or in case of no-show, the first night will be charged.</p>
             </div>
             <div class="bk-policy-item">
-                <strong>Deposit &amp; Balance</strong>
-                <p>A 50% deposit confirms your reservation. Remaining balance is due one day before arrival; unpaid bookings enter a grace period before staff review.</p>
+                <strong>Payment schedule</strong>
+                <p><?= $fullPayment ? 'Full payment is required because the balance cutoff has passed. Your booking is confirmed after verification.' : 'A verified 50% deposit confirms your reservation. Pay the balance by ' . htmlspecialchars($balanceDeadline) . '.' ?></p>
             </div>
         </div>
         <div class="bk-policy-notes">
             <strong>Check-In, Dining &amp; Discount Guidelines</strong>
             <ul>
-                <li>Check-in time is <strong>1:30 PM</strong> &bull; Check-out time is <strong>11:00 AM</strong></li>
+                <li>Check-in time is <strong><?= $stayHours['checkin_time'] ?></strong> &bull; Check-out time is <strong><?= $stayHours['checkout_time'] ?></strong></li>
                 <li>Restaurant breakfast hours: <strong>7:00 AM &ndash; 1:30 PM</strong></li>
-                <li>Additional guest rates: ₱500 (1&ndash;5 pax), ₱1,000 (6&ndash;10 pax), ₱1,000+ &amp; ₱150/pax in excess of 10 pax</li>
+                <li>Extra adult fee for this room is ₱<?= number_format($pricing['extra_rate_per_adult'], 2) ?> per extra adult per stay.</li>
                 <li>Senior Citizen / PWD ID verification: message <a href="https://www.facebook.com/SantaFeBeachClub" target="_blank" rel="noopener noreferrer">Santa Fe Beach Club Facebook</a> or email <a href="mailto:santafebeachclub@gmail.com">santafebeachclub@gmail.com</a> to submit your ID. Once approved, we will send a payment link for the discounted total. Only one discount applies per booking.</li>
             </ul>
         </div>
@@ -237,5 +240,6 @@
 <div class="bk-actions">
     <a href="book?step=2" class="btn-bk-back">&larr; Back</a>
     <input type="hidden" name="action" value="confirm_booking">
+    <?php include __DIR__ . '/_mobile_amounts.php'; ?>
     <button type="submit" class="btn-bk-next">Confirm and book</button>
 </div>

@@ -53,13 +53,10 @@ function sf_send_prearrival_checkin_reminders(mysqli $conn, int $days_ahead = 2)
             b.checkin_token,
             b.status,
             DATEDIFF(b.check_out, b.check_in) AS nights,
-            COALESCE(r.price_per_night, rt.price, 0) AS price_per_night,
-            COALESCE((SELECT d.total_centavos / 100 FROM booking_discounts d WHERE d.booking_id=b.id), DATEDIFF(b.check_out, b.check_in) * COALESCE(r.price_per_night, rt.price, 0)) AS total_cost,
+            COALESCE(b.quoted_total, (SELECT d.total_centavos / 100 FROM booking_discounts d WHERE d.booking_id=b.id)) AS total_cost,
             (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.booking_id = b.id AND p.status = 'verified') AS amount_paid
         FROM bookings b
-        LEFT JOIN rooms r ON b.room_id = r.id
-        LEFT JOIN room_types rt ON b.room_type_id = rt.id
-        WHERE b.status IN ('Confirmed', 'Pending')
+        WHERE b.status = 'Confirmed'
           AND b.guest_email IS NOT NULL
           AND TRIM(b.guest_email) <> ''
           AND b.check_in >= ?
@@ -97,6 +94,7 @@ function sf_send_prearrival_checkin_reminders(mysqli $conn, int $days_ahead = 2)
         $room_name = (string)$b['accommodation_name'];
         $check_in = (string)$b['check_in'];
         $check_out = (string)$b['check_out'];
+        if (!isset($b['total_cost'])) continue;
         $total_cost = (float)($b['total_cost'] ?? 0);
         $amount_paid = (float)($b['amount_paid'] ?? 0);
         $balance_due = max(0, $total_cost - $amount_paid);
@@ -140,7 +138,7 @@ function sf_send_prearrival_checkin_reminders(mysqli $conn, int $days_ahead = 2)
             $explanation_url,
             $checkin_url,
             $balance_url,
-            (string)($balance_booking['balance_due_at'] ?? '')
+            sf_balance_deadline_label($conn, $balance_booking)
         );
 
         if ($mail_res['success']) {

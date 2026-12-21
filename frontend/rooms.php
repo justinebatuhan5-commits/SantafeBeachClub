@@ -120,6 +120,7 @@ $SF_BASE_URL = $_sf_scheme . "://" . $_sf_host . $_sf_dir;
 
     <script>
     window.SFBC_ROOMS_CONFIG = {
+        fullPayment: <?= json_encode($fullPayment) ?>,
         extraPersonLimits: <?php echo json_encode($extra_person_limits, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
         hotelData: {
             checkin: <?php echo xss_json($filter_checkin); ?>,

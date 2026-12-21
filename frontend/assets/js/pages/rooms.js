@@ -66,7 +66,20 @@
 
     function roomSelectChanged(sel) {
         var roomId = sel.value;
-        var baseUrl = sel.dataset.baseBookUrl || sel.dataset.bookUrl;
+        // A reservation has one physical room, even across different rate cards.
+        document.querySelectorAll('.rate-room-select').forEach(function(other) {
+            if (other !== sel && !other.value) return;
+            if (other !== sel) other.value = '';
+            if (!other.value) {
+                var panel = document.getElementById('extra-panel-' + other.dataset.type);
+                var toggle = document.querySelector('.rate-extra-persons[data-type="' + other.dataset.type + '"]');
+                if (panel) panel.classList.remove('rate-extra-panel--open');
+                if (toggle) toggle.classList.remove('rate-extra-persons--open');
+            }
+            other.dataset.bookUrl = other.dataset.baseBookUrl;
+            extraPersonsByType[other.dataset.type] = [];
+        });
+        var baseUrl = sel.dataset.baseBookUrl;
         if (roomId) {
             sel.dataset.bookUrl = baseUrl + '&room_id=' + encodeURIComponent(roomId);
         } else {
@@ -213,7 +226,7 @@
             shortcutEl.classList.add('rooms-summary-shortcut--active');
         }
         if (depositAmtEl) {
-            depositAmtEl.innerHTML = '&#8369; ' + (grandTotal * 0.5).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            depositAmtEl.innerHTML = '&#8369; ' + (config.fullPayment ? grandTotal : grandTotal * 0.5).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
         if (depositPill) {
             depositPill.style.display = 'flex';
@@ -256,17 +269,12 @@
 
     function proceedToBook() {
         var keys = Object.keys(selectedRooms);
-        if (keys.length === 0) return;
-        var targetUrl = selectedRooms[keys[0]].bookUrl;
-        var totalAdults = 0;
-        var totalChildren = 0;
-        keys.forEach(function(k) {
-            var personList = extraPersonsByType[k] || [];
-            personList.forEach(function(v) {
-                totalAdults += (parseInt(v.adults, 10) || 0);
-                totalChildren += (parseInt(v.children, 10) || 0);
-            });
-        });
+        if (keys.length !== 1) return;
+        var key = keys[0];
+        var targetUrl = selectedRooms[key].bookUrl;
+        var extras = (extraPersonsByType[key] || [])[0] || {};
+        var totalAdults = Number(extras.adults) || 0;
+        var totalChildren = Number(extras.children) || 0;
         targetUrl += '&extra_adults=' + encodeURIComponent(totalAdults);
         targetUrl += '&extra_children=' + encodeURIComponent(totalChildren);
         window.location.href = targetUrl;
@@ -274,6 +282,10 @@
 
     function toggleExtraPersons(btn) {
         var type = btn.getAttribute('data-type');
+        if (!selectedRooms[type]) {
+            document.querySelector('.rate-room-select[data-type="' + type + '"]').focus();
+            return;
+        }
         var panel = document.getElementById('extra-panel-' + type);
         var isOpen = panel.classList.contains('rate-extra-panel--open');
 
@@ -296,8 +308,8 @@
         }
     }
 
-    function getSelectedRoomQty() {
-        return 1;
+    function getSelectedRoomQty(type) {
+        return selectedRooms[type] ? 1 : 0;
     }
 
     function renderExtraPersonsPanel(type) {
@@ -322,7 +334,7 @@
 
             var label = document.createElement('div');
             label.className = 'rate-extra-room-label';
-            label.textContent = 'Room ' + (index + 1);
+            label.textContent = 'Room ' + (selectedRooms[type].roomNum || (index + 1));
 
             var adultWrap = document.createElement('div');
             adultWrap.className = 'rate-extra-select-wrap';
@@ -429,7 +441,7 @@
             if (totalAdults > 0) parts.push(totalAdults + ' adult' + (totalAdults > 1 ? 's' : ''));
             if (totalChildren > 0) parts.push(totalChildren + ' child' + (totalChildren === 1 ? '' : 'ren'));
             if (parts.length > 0) {
-                statusEl.textContent = parts.join(' and ') + ' has been added.';
+                statusEl.textContent = parts.join(' and ') + (totalPersons === 1 ? ' has been added.' : ' have been added.');
                 statusEl.style.display = 'block';
             } else {
                 statusEl.textContent = '';

@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/date_helper.php';
+require_once __DIR__ . '/balance_payment_helper.php';
 
 function sf_get_checked_in_room_ids(mysqli $conn): array
 {
@@ -83,7 +84,7 @@ function sf_room_status_label(string $status): string
 /**
  * Calculate dynamic stay pricing with night-by-night breakdown, weekend surcharges, seasonal pricing, extra guest fees, and promotions.
  */
-function calculateStayPricing(mysqli $conn, string $roomType, string $checkIn, string $checkOut, ?string $promoCode = null, int $guests = 2, int $extraAdultsOverride = -1): array
+function calculateStayPricing(mysqli $conn, string $roomType, string $checkIn, string $checkOut, ?string $promoCode = null, int $guests = 2, int $extraAdultsOverride = -1, int $unitId = 0, ?string $eta = null, ?DateTimeImmutable $now = null): array
 {
     $parsedStart = sf_parse_exact_date($checkIn);
     $parsedEnd = sf_parse_exact_date($checkOut);
@@ -99,9 +100,9 @@ function calculateStayPricing(mysqli $conn, string $roomType, string $checkIn, s
 
     // 1. Fetch room base price
     $basePrice = 2900.00;
-    $stmt = $conn->prepare("SELECT price_per_night FROM rooms WHERE type = ? LIMIT 1");
+    $stmt = $conn->prepare("SELECT price_per_night FROM rooms WHERE type = ? AND (? = 0 OR id = ?) LIMIT 1");
     if ($stmt) {
-        $stmt->bind_param("s", $roomType);
+        $stmt->bind_param("sii", $roomType, $unitId, $unitId);
         $stmt->execute();
         $res = $stmt->get_result();
         if ($res && $res->num_rows > 0) {
@@ -256,8 +257,9 @@ function calculateStayPricing(mysqli $conn, string $roomType, string $checkIn, s
         }
     }
 
-    $finalTotal = max(0, $subtotal - $discountAmount);
-    $depositAmount = $finalTotal / 2; // 50% deposit
+    $finalTotal = max(0, round($subtotal - $discountAmount, 2));
+    $terms = sf_checkout_terms($conn, $checkIn, $eta, $now);
+    $depositAmount = sf_initial_centavos((int)round($finalTotal * 100), $terms['full']) / 100;
 
     return [
         'base_price_per_night' => $basePrice,
@@ -275,8 +277,10 @@ function calculateStayPricing(mysqli $conn, string $roomType, string $checkIn, s
         'promo_error' => $promoError,
         'discount_amount' => $discountAmount,
         'total_amount' => $finalTotal,
+        'full_payment' => $terms['full'],
+        'balance_deadline' => $terms['cutoff']->format('M j, Y g:i A e'),
         'deposit_amount' => $depositAmount,
-        'remaining_balance' => $finalTotal - $depositAmount,
+        'remaining_balance' => round($finalTotal - $depositAmount, 2),
         'nightly_breakdown' => $nightlyBreakdown,
     ];
 }

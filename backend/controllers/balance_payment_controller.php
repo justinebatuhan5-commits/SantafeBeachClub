@@ -24,7 +24,10 @@ function sfbc_handle_balance_payment_page(mysqli $conn): array
             $booking = sf_refresh_balance_status($conn, (int)$row['id']);
         }
     }
-    if (!$booking) {
+    if ($booking && $booking['balance_due'] === null) {
+        $error = 'Stay total needs front-desk review. Please contact us before paying.';
+        $booking = null;
+    } elseif (!$booking) {
         http_response_code(404);
         $error = 'This balance-payment link is invalid or the booking is no longer active.';
     }
@@ -74,7 +77,7 @@ function sfbc_handle_balance_payment_page(mysqli $conn): array
         }
     }
 
-    $deadline = $booking && $booking['balance_due_at'] ? date('M j, Y g:i A', strtotime($booking['balance_due_at'])) : '—';
+    $deadline = $booking && $booking['balance_due_at'] ? sf_balance_deadline_label($conn, $booking) : '—';
 
     return compact('token', 'error', 'booking', 'deadline');
 }
