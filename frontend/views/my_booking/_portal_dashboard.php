@@ -5,7 +5,7 @@ $etaDisplay = $eta_display ?? ($etaTs !== false ? date('g:i A', $etaTs) : ($etaR
 $holdWindow = max(1800, (int)($hold_window_seconds ?? 1800));
 $nightsCount = max(1, (int)($nights ?? 1));
 $guestsCount = max(1, (int)($booking['guests_count'] ?? 1));
-$showQrPass = !empty($qr_data_uri) && $bk_status !== 'Cancelled';
+$showQrPass = !empty($qr_data_uri) && $bk_status === 'Confirmed';
 $bookingRef = (string)($booking['booking_ref'] ?? '');
 
 $initialTimerSeconds = max(0, (int)($seconds_remaining ?? 0));
@@ -55,6 +55,9 @@ if ($initialTimerSeconds >= 3600) {
         </div>
     </div>
 
+    <?php if (!empty($awaitingVerification) && in_array($bk_status, ['Pending Payment', 'Pending'], true)): ?>
+        <div class="portal-card portal-card-body" role="status"><strong>Awaiting verification</strong> &middot; <?= htmlspecialchars($bookingRef) ?>. Please do not pay again while we review your transfer.</div>
+    <?php endif; ?>
     <!-- Payment Countdown Timer Banner (if pending) -->
     <?php if ($is_pending_payment): ?>
     <div class="portal-card payment-timer-card <?php echo $is_payment_expired ? 'timer-expired' : ''; ?>"
@@ -79,7 +82,7 @@ if ($initialTimerSeconds >= 3600) {
                 <div class="timer-desc" id="timerDesc">
                     <?php echo $is_payment_expired
                         ? 'Your provisional reservation hold has expired. Please contact front desk if you have already sent payment.'
-                        : 'Your provisional room hold is reserved while we verify your deposit submission.'; ?>
+                        : 'Your provisional room hold is reserved while we verify your payment submission.'; ?>
                 </div>
             </div>
             <div class="timer-clock-badge" id="timerClockBadge">
@@ -119,12 +122,12 @@ if ($initialTimerSeconds >= 3600) {
                         <div class="info-item">
                             <label>Check-in</label>
                             <span><?php echo htmlspecialchars((string)$checkin_fmt, ENT_QUOTES, 'UTF-8'); ?></span>
-                            <small class="info-sub">From 2:00 PM</small>
+                            <small class="info-sub">From <?= $stayHours['checkin_time'] ?? '2:00 PM' ?></small>
                         </div>
                         <div class="info-item">
                             <label>Check-out</label>
                             <span><?php echo htmlspecialchars((string)$checkout_fmt, ENT_QUOTES, 'UTF-8'); ?></span>
-                            <small class="info-sub">Until 12:00 PM</small>
+                            <small class="info-sub">Until <?= $stayHours['checkout_time'] ?? '12:00 PM' ?></small>
                         </div>
                         <div class="info-item">
                             <label>Duration</label>
@@ -132,7 +135,7 @@ if ($initialTimerSeconds >= 3600) {
                         </div>
                         <div class="info-item">
                             <label>Guests</label>
-                            <span><?php echo $guestsCount; ?> adult<?php echo $guestsCount > 1 ? 's' : ''; ?></span>
+                            <span><?php echo $guestsCount; ?> guest<?php echo $guestsCount > 1 ? 's' : ''; ?></span>
                         </div>
                         <div class="info-item">
                             <label>Estimated Arrival</label>
@@ -198,29 +201,29 @@ if ($initialTimerSeconds >= 3600) {
                             <strong class="amount-discount">&minus; &#8369; <?php echo number_format((float)$discount_amount, 2); ?></strong>
                         </div>
                         <div class="payment-row">
-                            <label>Required Deposit (50%)</label>
+                            <label><?= $required_deposit >= $total_amount ? 'Full payment required' : 'Required deposit (50%)' ?></label>
                             <strong>&#8369; <?php echo number_format((float)$required_deposit, 2); ?></strong>
                         </div>
                         <?php endif; ?>
                         <div class="payment-row">
-                            <label><?php echo $discountBooking ? 'Verified Payments' : 'Deposit Paid (50%)'; ?></label>
+                            <label>Verified Payments</label>
                             <strong class="amount-deposit">&#8369; <?php echo number_format((float)$deposit_paid, 2); ?></strong>
                         </div>
                         <div class="payment-row">
                             <label>Total Stay Cost</label>
-                            <strong>&#8369; <?php echo number_format((float)$total_amount, 2); ?></strong>
+                            <strong><?= $total_amount === null ? 'Needs front-desk review' : '&#8369; ' . number_format($total_amount, 2) ?></strong>
                         </div>
                     </div>
 
                     <?php if ($remaining > 0 && !in_array($bk_status, ['Checked Out', 'Cancelled'], true)): ?>
                     <div class="payment-row balance-row">
                         <div class="balance-label-group">
-                            <label>Balance Due Before Arrival</label>
-                            <small>Settle online ahead of check-in or at Front Desk</small>
+                            <label><?= !empty($fullPayment) ? 'Outstanding payment' : 'Balance Due Before Arrival' ?></label>
+                            <small><?= !empty($fullPayment) ? 'Full payment required at checkout' : 'Due ' . htmlspecialchars($balanceDeadline ?? '') ?></small>
                         </div>
                         <strong>&#8369; <?php echo number_format((float)$remaining, 2); ?></strong>
                     </div>
-                    <?php elseif ($remaining <= 0 && $bk_status !== 'Cancelled'): ?>
+                    <?php elseif ($remaining !== null && $remaining <= 0 && $bk_status !== 'Cancelled'): ?>
                     <div class="payment-row balance-row is-settled">
                         <div class="balance-label-group">
                             <label>Balance Status</label>
@@ -229,6 +232,127 @@ if ($initialTimerSeconds >= 3600) {
                         <strong>Paid in Full</strong>
                     </div>
                     <?php endif; ?>
+                </div>
+            </section>
+            <?php endif; ?>
+
+            <!-- Refund Status, Financial Breakdown & Timeline Card -->
+            <?php
+            $rs = is_array($refund_summary ?? null) ? $refund_summary : null;
+            $latestRefund = $rs['latest_request'] ?? null;
+            $activeRefund = $rs['active_request'] ?? null;
+            $showRefundCard = $rs !== null && ($latestRefund !== null || ($bk_status === 'Cancelled' && (float)($rs['total_paid'] ?? 0) > 0));
+            if ($showRefundCard):
+                $rfStatus = (string)($latestRefund['status'] ?? '');
+                $rfBadgeStyles = [
+                    'requested'              => ['bg' => '#FEF3C7', 'color' => '#92400E', 'label' => 'Pending Review'],
+                    'approved'               => ['bg' => '#D1FAE5', 'color' => '#065F46', 'label' => 'Approved'],
+                    'awaiting_guest_details' => ['bg' => '#E0F2FE', 'color' => '#075985', 'label' => 'GCash Details Needed'],
+                    'details_submitted'      => ['bg' => '#E0E7FF', 'color' => '#3730A3', 'label' => 'GCash Details Submitted'],
+                    'processing'             => ['bg' => '#EDE9FE', 'color' => '#5B21B6', 'label' => 'Processing'],
+                    'partially_refunded'     => ['bg' => '#CCFBF1', 'color' => '#115E59', 'label' => 'Partially Refunded'],
+                    'failed'                 => ['bg' => '#FEE2E2', 'color' => '#991B1B', 'label' => 'Delayed / Failed'],
+                    'completed'              => ['bg' => '#DCFCE7', 'color' => '#166534', 'label' => 'Completed'],
+                    'rejected'               => ['bg' => '#FEE2E2', 'color' => '#991B1B', 'label' => 'Rejected'],
+                ];
+                $rfStyle = $rfBadgeStyles[$rfStatus] ?? ['bg' => '#F3F4F6', 'color' => '#374151', 'label' => ($rs['can_request_refund'] ? 'Eligible for Refund' : 'Not Refundable')];
+            ?>
+            <section class="portal-card" aria-labelledby="refundSummaryHeading">
+                <div class="portal-card-header">
+                    <span class="portal-card-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    </span>
+                    <h2 id="refundSummaryHeading">Refund Summary &amp; Status</h2>
+                    <span class="status-badge" style="margin-left:auto; background:<?php echo htmlspecialchars($rfStyle['bg'], ENT_QUOTES, 'UTF-8'); ?>; color:<?php echo htmlspecialchars($rfStyle['color'], ENT_QUOTES, 'UTF-8'); ?>;">
+                        <?php echo htmlspecialchars($rfStyle['label'], ENT_QUOTES, 'UTF-8'); ?>
+                    </span>
+                </div>
+                <div class="portal-card-body portal-card-body--flush">
+                    <div class="payment-ledger">
+                        <div class="payment-row">
+                            <label>Total Paid</label>
+                            <strong>&#8369; <?php echo number_format((float)$rs['total_paid'], 2); ?></strong>
+                        </div>
+                        <div class="payment-row">
+                            <label>Eligible Refundable Amount</label>
+                            <strong style="color:#047857;">&#8369; <?php echo number_format((float)$rs['refundable_amount'], 2); ?></strong>
+                        </div>
+                        <div class="payment-row">
+                            <label>Deductions / Cancellation Fee</label>
+                            <strong>&#8369; <?php echo number_format((float)$rs['deductions'], 2); ?></strong>
+                        </div>
+                        <div class="payment-row">
+                            <label>Refunded Amount</label>
+                            <strong style="color:#065F46;">&#8369; <?php echo number_format((float)$rs['refunded_amount'], 2); ?></strong>
+                        </div>
+                        <div class="payment-row">
+                            <label>Outstanding Refund</label>
+                            <strong>&#8369; <?php echo number_format((float)$rs['outstanding_refund'], 2); ?></strong>
+                        </div>
+                    </div>
+
+                    <div style="padding: 14px 18px; display:flex; flex-direction:column; gap:12px;">
+                        <?php if ($rfStatus === 'awaiting_guest_details'): ?>
+                            <div class="portal-policy-box is-info" style="margin:0;">
+                                <div>
+                                    <strong>Action Required: Submit Your GCash Details</strong>
+                                    <p>Please check your booking email for our secure 48-hour GCash details link. You will verify your booking email with a 6-digit code and enter your GCash account name and mobile number. We will never ask for your MPIN or password.</p>
+                                </div>
+                            </div>
+                        <?php elseif ($rfStatus === 'details_submitted'): ?>
+                            <div class="portal-policy-box is-info" style="margin:0;">
+                                <div>
+                                    <strong>GCash Details Received</strong>
+                                    <p>We received your GCash details<?php echo !empty($latestRefund['gcash_mobile_masked']) ? ' (' . htmlspecialchars((string)$latestRefund['gcash_mobile_masked'], ENT_QUOTES, 'UTF-8') . ')' : ''; ?>. Our team is completing the manual transfer and will email your receipt.</p>
+                                </div>
+                            </div>
+                        <?php elseif ($rfStatus === 'rejected' && !empty($latestRefund['rejection_reason'])): ?>
+                            <div class="portal-policy-box is-danger" style="margin:0;">
+                                <div>
+                                    <strong>Refund Request Declined</strong>
+                                    <p>Reason: <?php echo htmlspecialchars((string)$latestRefund['rejection_reason'], ENT_QUOTES, 'UTF-8'); ?></p>
+                                </div>
+                            </div>
+                        <?php elseif ($rfStatus === 'failed'): ?>
+                            <div class="portal-policy-box is-warning" style="margin:0;">
+                                <div>
+                                    <strong>Refund Processing Delayed</strong>
+                                    <p>Our accounting team was alerted to a provider processing issue and is reconciling your refund. You do not need to submit a new request.</p>
+                                </div>
+                            </div>
+                        <?php elseif ($rfStatus === 'partially_refunded' && !empty($rs['partial_progress'])): ?>
+                            <div class="portal-policy-box is-info" style="margin:0;">
+                                <div style="width:100%;">
+                                    <strong>Partial Refund Progress (<?php echo (int)$rs['partial_progress']['completed_items']; ?> of <?php echo (int)$rs['partial_progress']['total_items']; ?> payments refunded)</strong>
+                                    <div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:8px 0;">
+                                        <div style="height:100%;width:<?php echo (int)$rs['partial_progress']['percent']; ?>%;background:#0d9488;"></div>
+                                    </div>
+                                    <p>&#8369; <?php echo number_format((float)$rs['refunded_amount'], 2); ?> refunded so far; &#8369; <?php echo number_format((float)$rs['outstanding_refund'], 2); ?> remaining.</p>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($rs['timeline'])): ?>
+                            <div style="border-top:1px solid rgba(0,0,0,0.08); padding-top:12px;">
+                                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#64748b;margin-bottom:8px;">Refund Timeline</div>
+                                <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+                                    <?php foreach ($rs['timeline'] as $ev): ?>
+                                        <li style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
+                                            <span>
+                                                <strong><?php echo htmlspecialchars(sf_refund_status_label((string)($ev['to_status'] ?? '')), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                                <?php if (!empty($ev['note'])): ?>
+                                                    &mdash; <?php echo htmlspecialchars((string)$ev['note'], ENT_QUOTES, 'UTF-8'); ?>
+                                                <?php endif; ?>
+                                            </span>
+                                            <span style="color:#64748b;white-space:nowrap;font-size:11.5px;">
+                                                <?php echo !empty($ev['created_at']) ? htmlspecialchars(date('M j, g:i A', strtotime((string)$ev['created_at'])), ENT_QUOTES, 'UTF-8') : ''; ?>
+                                            </span>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </div>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </section>
             <?php endif; ?>
@@ -293,7 +417,7 @@ if ($initialTimerSeconds >= 3600) {
                         </a>
                         <?php endif; ?>
 
-                        <?php if ($remaining > 0 && in_array($bk_status, ['Pending', 'Confirmed'], true) && !empty($booking['cancellation_token'])): ?>
+                        <?php if (empty($awaitingVerification) && $remaining > 0 && in_array($bk_status, ['Pending', 'Confirmed'], true) && !empty($booking['cancellation_token'])): ?>
                         <a href="balance_payment.php?token=<?php echo urlencode((string)$booking['cancellation_token']); ?>"
                            class="btn-action btn-action-pay">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
@@ -324,23 +448,26 @@ if ($initialTimerSeconds >= 3600) {
                         </a>
 
                         <?php
-                        $has_payment = !empty($payment);
-                        $refund_eligible_status = in_array($bk_status, ['Pending Payment', 'Pending', 'Confirmed', 'Checked In'], true);
+                        $rsAction = is_array($refund_summary ?? null) ? $refund_summary : null;
                         $refund_token = $booking['cancellation_token'] ?? '';
-                        $existing_refund_status = $booking['refund_status'] ?? null;
-                        if ($has_payment && $refund_eligible_status && !empty($refund_token)):
+                        $activeRefundAction = $rsAction['active_request'] ?? null;
+                        $latestRefundAction = $rsAction['latest_request'] ?? null;
+                        $canRequestRefundAction = (bool)($rsAction['can_request_refund'] ?? false);
+                        $isCheckedStay = in_array($bk_status, ['Checked In', 'Checked Out'], true);
+                        if (!$isCheckedStay):
+                            if ($activeRefundAction):
+                                $actStatusLabel = sf_refund_status_label((string)($activeRefundAction['status'] ?? 'requested'));
                         ?>
-                            <?php if ($existing_refund_status && in_array($existing_refund_status, ['requested', 'approved', 'processing'], true)): ?>
                                 <span class="btn-action btn-action-refund is-status">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                                    Refund <?php echo htmlspecialchars(ucfirst((string)$existing_refund_status), ENT_QUOTES, 'UTF-8'); ?>
+                                    Refund: <?php echo htmlspecialchars($actStatusLabel, ENT_QUOTES, 'UTF-8'); ?>
                                 </span>
-                            <?php elseif ($existing_refund_status === 'completed'): ?>
+                            <?php elseif ($latestRefundAction && ($latestRefundAction['status'] ?? '') === 'completed' && !$canRequestRefundAction): ?>
                                 <span class="btn-action btn-action-refund is-completed">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                                     Refund Completed
                                 </span>
-                            <?php else: ?>
+                            <?php elseif ($canRequestRefundAction && !empty($refund_token)): ?>
                                 <a href="refund_request_form?token=<?php echo urlencode((string)$refund_token); ?>"
                                    class="btn-action btn-action-refund">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>

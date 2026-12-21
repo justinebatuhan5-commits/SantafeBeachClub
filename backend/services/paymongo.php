@@ -66,7 +66,7 @@ class PayMongoService
         string $guestPhone,
         string $successUrl,
         string $cancelUrl,
-        string $lineItemName = '50% Booking Deposit — Santa Fe Beach Club'
+        string $lineItemName = 'Booking payment — Santa Fe Beach Club'
     ): array {
         $secretKey = self::getSecretKey();
         if (empty($secretKey) || $secretKey === 'sk_test_PLACEHOLDER') {
@@ -274,15 +274,41 @@ class PayMongoService
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
         $body = curl_exec($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErrno = curl_errno($ch);
         $curlError = curl_error($ch);
         curl_close($ch);
 
-        if ($curlError !== '') return ['success' => false, 'error' => 'Could not contact PayMongo.'];
+        if ($curlError !== '') {
+            $isTimeout = in_array($curlErrno, [CURLE_OPERATION_TIMEDOUT, CURLE_OPERATION_TIMEOUTED], true)
+                || stripos($curlError, 'timed out') !== false
+                || stripos($curlError, 'timeout') !== false;
+            return [
+                'success'     => false,
+                'error'       => $isTimeout
+                    ? 'PayMongo request timed out. Reconcile the previous transaction status before retrying.'
+                    : 'Could not contact PayMongo.',
+                'error_type'  => $isTimeout ? 'timeout' : 'network',
+                'is_timeout'  => $isTimeout,
+                'http_status' => $httpCode,
+            ];
+        }
         $decoded = json_decode((string)$body, true);
         if ($httpCode >= 200 && $httpCode < 300 && isset($decoded['data'])) {
-            return ['success' => true, 'data' => $decoded['data']];
+            return [
+                'success'     => true,
+                'data'        => $decoded['data'],
+                'http_status' => $httpCode,
+            ];
         }
+        $isServerTransient = ($httpCode >= 500 || $httpCode === 429 || $httpCode === 408);
         $message = $decoded['errors'][0]['detail'] ?? $decoded['errors'][0]['code'] ?? 'PayMongo rejected the refund request.';
-        return ['success' => false, 'error' => (string)$message];
+        return [
+            'success'       => false,
+            'error'         => (string)$message,
+            'error_type'    => $isServerTransient ? 'timeout' : 'provider_error',
+            'is_timeout'    => $isServerTransient,
+            'http_status'   => $httpCode,
+            'provider_code' => (string)($decoded['errors'][0]['code'] ?? ''),
+        ];
     }
 }

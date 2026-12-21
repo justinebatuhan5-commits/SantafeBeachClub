@@ -16,6 +16,10 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
             http_response_code(409);
             exit('Booking is not eligible for check-in.');
         }
+        if (!isset($serverFinancials['balance_due'])) {
+            http_response_code(409);
+            exit('Stay total needs front-desk review before check-in.');
+        }
         $serverBalanceDue = (float)$serverFinancials['balance_due'];
         if ($serverBalanceDue > 0.009 && ($_POST['collect_payment'] ?? '') !== '1') {
             http_response_code(409);
@@ -31,9 +35,7 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
         // Check if there is a payment to record
         if (isset($_POST['collect_payment']) && $_POST['collect_payment'] === '1') {
             $payment_method = $_POST['payment_method'] ?? 'Front Desk Cash';
-            $balance_amount = $discountCheckin
-                ? discount_due($conn, $discountCheckin) / 100
-                : $serverBalanceDue;
+            $balance_amount = $serverBalanceDue;
 
             $amount_tendered = isset($_POST['amount_tendered']) && $_POST['amount_tendered'] !== '' ? floatval($_POST['amount_tendered']) : $balance_amount;
             $change_amount = isset($_POST['change_amount']) && $_POST['change_amount'] !== '' ? floatval($_POST['change_amount']) : 0;
@@ -105,101 +107,8 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
 
     // Handle POST request for Walk-in / Express Check-in
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'walkin_checkin') {
-        $guest_name = trim($_POST['guest_name'] ?? '');
-        $guest_email = trim($_POST['guest_email'] ?? '');
-        $guest_phone = trim($_POST['guest_phone'] ?? '');
-        $guest_country = trim($_POST['guest_country'] ?? 'Philippines');
-        if ($guest_country === '') {
-            $guest_country = 'Philippines';
-        }
-        $guest_country = substr($guest_country, 0, 100);
-        $guest_type = trim($_POST['guest_type'] ?? 'Walk-in');
-        $room_id = intval($_POST['room_id'] ?? 0);
-        $check_in = trim($_POST['check_in'] ?? date('Y-m-d'));
-        $check_out = trim($_POST['check_out'] ?? date('Y-m-d', strtotime('+1 day')));
-        $guests_count = max(1, intval($_POST['guests_count'] ?? 1));
-        $payment_method = trim($_POST['payment_method'] ?? 'Front Desk Cash');
-        $amount_tendered = isset($_POST['amount_tendered']) && $_POST['amount_tendered'] !== '' ? floatval($_POST['amount_tendered']) : 0;
-        $ref_no = trim($_POST['reference_number'] ?? '');
-
-        if (!empty($guest_name) && $room_id > 0) {
-            $r_stmt = $conn->prepare("SELECT r.*, rt.id as room_type_id FROM rooms r LEFT JOIN room_types rt ON r.type = rt.name WHERE r.id = ?");
-            $r_stmt->bind_param("i", $room_id);
-            $r_stmt->execute();
-            $room_info = $r_stmt->get_result()->fetch_assoc();
-            $r_stmt->close();
-
-            if ($room_info) {
-                $nights = max(1, (int)ceil((strtotime($check_out) - strtotime($check_in)) / 86400));
-                $price_per_night = floatval($room_info['price_per_night']);
-                $total_cost = $nights * $price_per_night;
-                $accommodation_name = $room_info['name'];
-                $room_type_id = $room_info['room_type_id'] ?? null;
-
-                $change_amount = max(0, $amount_tendered - $total_cost);
-                if ($payment_method !== 'Front Desk Cash') {
-                    $amount_tendered = $total_cost;
-                    $change_amount = 0;
-                }
-
-                $checkin_token = bin2hex(random_bytes(16));
-                $cancellation_token = bin2hex(random_bytes(16));
-                $eta = date('H:i');
-
-                $b_stmt = $conn->prepare("
-                    INSERT INTO bookings (guest_name, guest_email, guest_phone, guest_country, guest_type, room_type_id, room_id, accommodation_name, check_in, check_out, guests_count, eta, status, payment_method, checkin_token, cancellation_token)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Checked In', ?, ?, ?)
-                ");
-                $b_stmt->bind_param(
-                    "sssssiisssissss",
-                    $guest_name,
-                    $guest_email,
-                    $guest_phone,
-                    $guest_country,
-                    $guest_type,
-                    $room_type_id,
-                    $room_id,
-                    $accommodation_name,
-                    $check_in,
-                    $check_out,
-                    $guests_count,
-                    $eta,
-                    $payment_method,
-                    $checkin_token,
-                    $cancellation_token
-                );
-                $b_stmt->execute();
-                $booking_id = $conn->insert_id;
-                $b_stmt->close();
-
-                $u_stmt = $conn->prepare("UPDATE rooms SET status = 'occupied' WHERE id = ?");
-                $u_stmt->bind_param("i", $room_id);
-                $u_stmt->execute();
-                $u_stmt->close();
-
-                $txn_id = (!empty($ref_no) && $payment_method !== 'Front Desk Cash') ? $ref_no : 'TXN-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
-                $p_stmt = $conn->prepare("INSERT INTO payments (booking_id, guest_name, guest_email, amount, payment_method, transaction_id, status, accounting_status, amount_tendered, change_amount) VALUES (?, ?, ?, ?, ?, ?, 'verified', 'deferred', ?, ?)");
-                $p_stmt->bind_param("issdssdd", $booking_id, $guest_name, $guest_email, $total_cost, $payment_method, $txn_id, $amount_tendered, $change_amount);
-                $p_stmt->execute();
-                $p_stmt->close();
-
-                $notif_title = 'New Walk-in Check-in';
-                $notif_type = 'success';
-                $notif_message = 'Walk-in guest ' . htmlspecialchars($guest_name) . ' checked into ' . htmlspecialchars($accommodation_name) . ' for ' . $nights . ' night(s). ₱' . number_format($total_cost, 2) . ' collected via ' . $payment_method . '.';
-                $n_stmt = $conn->prepare("INSERT INTO notifications (title, message, type, booking_id) VALUES (?, ?, ?, ?)");
-                $n_stmt->bind_param("sssi", $notif_title, $notif_message, $notif_type, $booking_id);
-                $n_stmt->execute();
-                $n_stmt->close();
-
-                $admin_user = $_SESSION['admin_username'] ?? 'System';
-                log_activity($conn, $admin_user, 'Walk-in Check-in', 'Checked in walk-in guest ' . $guest_name . ' into ' . $accommodation_name . ' (Booking #' . $booking_id . ')');
-
-                $print_params = "&print_rcpt=1&bid=" . urlencode($booking_id) . "&txn=" . urlencode($txn_id) . "&method=" . urlencode($payment_method) . "&amount=" . urlencode($total_cost) . "&tendered=" . urlencode($amount_tendered) . "&change=" . urlencode($change_amount);
-
-                header("Location: admin_checkin?success=walkin" . $print_params);
-                exit;
-            }
-        }
+        require_once __DIR__ . '/../helpers/walkin_helper.php';
+        sf_handle_walkin($conn);
     }
 
     // Handle POST request to mark booking as Cancelled / No-Show
@@ -224,6 +133,9 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
                 $u_stmt->bind_param("si", $cancel_reason, $booking_id);
                 $u_stmt->execute();
                 $u_stmt->close();
+
+                require_once __DIR__ . '/../services/refund_service.php';
+                sf_refund_record_cancellation_snapshot($conn, $booking_id, (string)$b_data['check_in'], (string)$b_data['check_out']);
 
                 if (!empty($b_data['room_id'])) {
                     $conn->query("UPDATE rooms SET status = 'ready' WHERE id = " . intval($b_data['room_id']));
@@ -263,13 +175,10 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
             SELECT 
                 b.*,
                 DATEDIFF(b.check_out, b.check_in) AS nights,
-                COALESCE(r.price_per_night, rt.price, 0) AS price_per_night,
-                COALESCE((SELECT d.total_centavos / 100 FROM booking_discounts d WHERE d.booking_id=b.id), DATEDIFF(b.check_out, b.check_in) * COALESCE(r.price_per_night, rt.price, 0)) AS total_cost,
+                COALESCE(b.quoted_total, (SELECT d.total_centavos / 100 FROM booking_discounts d WHERE d.booking_id=b.id)) AS total_cost,
                 (SELECT d.category FROM booking_discounts d WHERE d.booking_id=b.id) AS discount_category,
                 (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.booking_id = b.id AND p.status = 'verified') AS amount_paid
             FROM bookings b
-            LEFT JOIN rooms r ON b.room_id = r.id
-            LEFT JOIN room_types rt ON b.room_type_id = rt.id
             WHERE b.id = ? AND b.checkin_token = ? AND b.status IN ('Pending', 'Confirmed')
         ");
         $stmt->bind_param("is", $scanned_booking_id, $token);
@@ -303,13 +212,10 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
             b.id, b.guest_name, b.guest_email, b.guest_type, b.accommodation_name, b.check_in, b.check_out, b.eta, b.status,
             b.balance_status, b.balance_due_at, b.balance_grace_expires_at,
             DATEDIFF(b.check_out, b.check_in) AS nights,
-            COALESCE(r.price_per_night, rt.price, 0) AS price_per_night,
-            COALESCE((SELECT d.total_centavos / 100 FROM booking_discounts d WHERE d.booking_id=b.id), DATEDIFF(b.check_out, b.check_in) * COALESCE(r.price_per_night, rt.price, 0)) AS total_cost,
+            COALESCE(b.quoted_total, (SELECT d.total_centavos / 100 FROM booking_discounts d WHERE d.booking_id=b.id)) AS total_cost,
             (SELECT d.category FROM booking_discounts d WHERE d.booking_id=b.id) AS discount_category,
             (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.booking_id = b.id AND p.status = 'verified') AS amount_paid
         FROM bookings b
-        LEFT JOIN rooms r ON b.room_id = r.id
-        LEFT JOIN room_types rt ON b.room_type_id = rt.id
         WHERE b.status IN ('Pending', 'Confirmed') 
         ORDER BY b.check_in ASC
     ");
@@ -319,18 +225,22 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
     if (isset($_GET['print_rcpt']) && $_GET['print_rcpt'] == '1') {
         $bid = $_GET['bid'] ?? '';
         $txn = $_GET['txn'] ?? '';
-        $method = $_GET['method'] ?? '';
-        $amountDue = (float)($_GET['amount'] ?? 0);
-        $tendered = (float)($_GET['tendered'] ?? $amountDue);
-        $change = (float)($_GET['change'] ?? 0);
-
-        $pr_stmt = $conn->prepare("SELECT b.guest_name, b.accommodation_name, d.category AS discount_category FROM bookings b LEFT JOIN booking_discounts d ON d.booking_id=b.id WHERE b.id = ?");
-        $pr_stmt->bind_param("i", $bid);
+        $pr_stmt = $conn->prepare("SELECT b.guest_name, b.accommodation_name, d.category AS discount_category,
+            p.amount, p.amount_tendered, p.change_amount, p.payment_method
+            FROM bookings b JOIN payments p ON p.booking_id=b.id
+            LEFT JOIN booking_discounts d ON d.booking_id=b.id
+            WHERE b.id=? AND p.transaction_id=? AND p.status='verified' ORDER BY p.id DESC LIMIT 1");
+        $pr_stmt->bind_param("is", $bid, $txn);
         $pr_stmt->execute();
         $pr_res = $pr_stmt->get_result()->fetch_assoc();
         $pr_stmt->close();
 
         if ($pr_res) {
+            $financial = sf_booking_financials($conn, (int)$bid);
+            $amountDue = (float)$pr_res['amount'];
+            $method = $pr_res['payment_method'];
+            $tendered = (float)($pr_res['amount_tendered'] ?? $amountDue);
+            $change = (float)$pr_res['change_amount'];
             $receipt_discount_label = ($pr_res['discount_category'] ?? '') === 'senior'
                 ? 'Senior Citizen (20%)'
                 : ((($pr_res['discount_category'] ?? '') === 'pwd') ? 'PWD (20%)' : '');
@@ -344,6 +254,8 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
                 'method' => (string)$method,
                 'txn' => (string)$txn,
                 'amountDue' => $amountDue,
+                'total' => $financial['total_cost'],
+                'balance' => $financial['balance_due'],
                 'tendered' => $tendered,
                 'change' => $change,
                 'adminName' => (string)($_SESSION['admin_username'] ?? 'Reception'),

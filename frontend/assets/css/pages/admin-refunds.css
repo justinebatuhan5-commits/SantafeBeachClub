@@ -93,9 +93,61 @@
 
 .status-requested { background: #fef08a; color: #854d0e; }
 .status-approved { background: #dcfce7; color: #15803d; }
-.status-processing { background: #e0e7ff; color: #3730a3; }
+.status-awaiting_guest_details { background: #e0f2fe; color: #075985; }
+.status-details_submitted { background: #e0e7ff; color: #3730a3; }
+.status-processing { background: #ede9fe; color: #5b21b6; }
+.status-partially_refunded { background: #ccfbf1; color: #115e59; }
+.status-failed { background: #fee2e2; color: #991b1b; }
 .status-completed { background: #dbeafe; color: #0c4a6e; }
 .status-rejected { background: #fee2e2; color: #991b1b; }
+.status-pending { background: #f1f5f9; color: #475569; }
+
+.refund-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+    align-items: center;
+}
+
+.refund-filter-bar input[type="text"],
+.refund-filter-bar input[type="date"] {
+    padding: 8px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    font-size: 13px;
+    background: var(--card-bg);
+    color: var(--text-main);
+}
+
+.refund-filter-bar input[type="text"] {
+    flex: 1;
+    min-width: 220px;
+}
+
+.refund-items-box {
+    background: var(--bg-alt, #f8fafc);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+}
+
+.refund-item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 7px 0;
+    font-size: 12.5px;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.refund-item-row:first-of-type {
+    border-top: none;
+    padding-top: 2px;
+}
 
 .refund-info {
     display: grid;

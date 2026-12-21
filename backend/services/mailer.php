@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers/balance_payment_helper.php';
 /**
  * mailer.php
  * Sends booking-related emails via Gmail SMTP using PHPMailer.
@@ -71,12 +72,12 @@ function sendBookingConfirmationEmail(...$args): array {
     $lock->close();
     if (!$locked) return ['success' => false, 'error' => 'Confirmation is already being processed. Please try again.'];
     try {
-        $stmt = $conn->prepare("SELECT confirmation_email_sent_at, EXISTS(SELECT 1 FROM payments WHERE booking_id = bookings.id AND status = 'verified') AS verified FROM bookings WHERE id = ?");
+        $stmt = $conn->prepare("SELECT status, confirmation_email_sent_at, EXISTS(SELECT 1 FROM payments WHERE booking_id = bookings.id AND status = 'verified') AS verified FROM bookings WHERE id = ?");
         $stmt->bind_param('i', $bookingId);
         $stmt->execute();
         $booking = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-        if (!$booking || !$booking['verified']) return ['success' => false, 'error' => 'Verify payment before sending a booking confirmation.'];
+        if (!$booking || $booking['status'] !== 'Confirmed' || !$booking['verified']) return ['success' => false, 'error' => 'Verify payment before sending a booking confirmation.'];
         if (!$resend && !empty($booking['confirmation_email_sent_at'])) return ['success' => true, 'error' => null, 'skipped' => true];
         $result = sendBookingStatusEmail(...$args);
         if ($result['success']) {
@@ -126,11 +127,7 @@ function sendBookingStatusEmail(
         $qr_html = '';
         if ($checkin_url) {
             require_once __DIR__ . '/../libs/phpqrcode/phpqrcode.php';
-            // phpqrcode requires a real file path — write to temp, read bytes, delete
-            $qr_tmp = tempnam(sys_get_temp_dir(), 'sfbc_qr_') . '.png';
-            QRcode::png($checkin_url, $qr_tmp, QR_ECLEVEL_H, 6, 4);
-            $qr_image_data = file_get_contents($qr_tmp);
-            @unlink($qr_tmp);
+            $qr_image_data = QRcode::pngBytes($checkin_url);
 
             if ($qr_image_data) {
                 $mail->addStringEmbeddedImage($qr_image_data, 'qrcode_cid', 'Checkin_QR.png', 'base64', 'image/png');
@@ -161,7 +158,18 @@ function sendBookingStatusEmail(
         // Content
         $checkin_fmt  = date('D, M j, Y', strtotime($check_in));
         $checkout_fmt = date('D, M j, Y', strtotime($check_out));
-        $amount_fmt   = number_format($total_amount, 2);
+        global $conn;
+        $stayHours = sf_guest_stay_hours($conn);
+        $stay = sf_booking_financials($conn, (int)substr($booking_ref, 4));
+        $amount_fmt = isset($stay['total_cost']) ? number_format($stay['total_cost'], 2) : 'Needs front-desk review';
+        $balanceText = 'Verified payments PHP ' . number_format($stay['amount_paid'], 2);
+        if ($stay['full_payment'] && $stay['balance_due'] > 0) {
+            $balanceText .= '. Full payment is due at checkout. If you already submitted payment, please wait for verification.';
+        } elseif ($stay['balance_due'] > 0) {
+            $balanceText .= '. Balance PHP ' . number_format($stay['balance_due'], 2) . ' due ' . sf_balance_deadline_label($conn, $stay);
+        }
+        $trackingUrl = $received ? rtrim(sf_balance_public_url(), '/') . '/my_booking?ref=' . rawurlencode($booking_ref) : '';
+        if ($received) $balanceText .= '. Awaiting verification.';
         
         $cancel_section = '';
         if ($cancellation_url) {
@@ -177,7 +185,7 @@ function sendBookingStatusEmail(
         $intro = $received
             ? 'We have received your booking request. Your reservation is awaiting payment verification. We will send a separate confirmation once your payment is verified.'
             : 'Your payment has been verified and your reservation at Santa Fe Beach Club is confirmed. We look forward to welcoming you!';
-        $amount_label = $received ? 'Total Stay Cost' : 'Verified Payments';
+        $amount_label = 'Total Stay Cost';
         $mail->Subject = "{$heading} – {$booking_ref} – Santa Fe Beach Club";
         $mail->Body    = "
             <div style='font-family: \"Plus Jakarta Sans\", Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.05);'>
@@ -207,11 +215,11 @@ function sendBookingStatusEmail(
                             </tr>
                             <tr>
                                 <td style='padding: 6px 0; color: #64748B;'>Check-in</td>
-                                <td style='padding: 6px 0; text-align: right; color: #1E293B;'>" . $checkin_fmt . " <span style='color:#94A3B8; font-size:12px;'>(13:30)</span></td>
+                                <td style='padding: 6px 0; text-align: right; color: #1E293B;'>" . $checkin_fmt . " <span style='color:#94A3B8; font-size:12px;'>({$stayHours['checkin_time']})</span></td>
                             </tr>
                             <tr>
                                 <td style='padding: 6px 0; color: #64748B;'>Check-out</td>
-                                <td style='padding: 6px 0; text-align: right; color: #1E293B;'>" . $checkout_fmt . " <span style='color:#94A3B8; font-size:12px;'>(11:00)</span></td>
+                                <td style='padding: 6px 0; text-align: right; color: #1E293B;'>" . $checkout_fmt . " <span style='color:#94A3B8; font-size:12px;'>({$stayHours['checkout_time']})</span></td>
                             </tr>
                             <tr>
                                 <td style='padding: 10px 0 4px; color: #64748B; border-top: 1px dashed #CBD5E1; margin-top: 6px;'>{$amount_label}</td>
@@ -221,6 +229,8 @@ function sendBookingStatusEmail(
                         " . ($invoice_url ? "<div style='text-align:center; margin-top:16px;'><a href='" . htmlspecialchars($invoice_url) . "' style='display:inline-block; padding:8px 16px; background:#7C533C; color:#FFF; text-decoration:none; font-weight:600; font-size:13px; border-radius:6px;'>View / Print Official PDF Invoice</a></div>" : "") . "
                     </div>
 
+                    <p>" . htmlspecialchars($balanceText) . "</p>
+                    " . ($trackingUrl ? "<a href='" . htmlspecialchars($trackingUrl, ENT_QUOTES, 'UTF-8') . "'>Track booking</a>" : "") . "
                     <!-- QR Pass Section -->
                     {$qr_html}
 
@@ -237,7 +247,8 @@ function sendBookingStatusEmail(
             </div>
         ";
         $mail->AltBody = "Hi {$guest_name}, {$heading}: {$booking_ref}. {$intro} "
-            . "Room: {$room_name}. Check-in: {$checkin_fmt}. Check-out: {$checkout_fmt}. {$amount_label}: PHP {$amount_fmt}. "
+            . "Room: {$room_name}. Check-in: {$checkin_fmt}. Check-out: {$checkout_fmt}. {$amount_label}: PHP {$amount_fmt}. {$balanceText}. "
+            . ($trackingUrl ? "Track booking: {$trackingUrl}. " : "")
             . ($invoice_url ? "View official invoice: {$invoice_url}. " : "")
             . ($cancellation_url ? "Cancel here: {$cancellation_url}." : "");
 
@@ -827,6 +838,183 @@ function sendRefundRejectedEmail(
 }
 
 /**
+ * Sends a confirmation email when a guest submits GCash details for a manual refund.
+ */
+function sendRefundDetailsReceivedEmail(
+    string $to_email,
+    string $guest_name,
+    string $booking_ref,
+    float $refund_amount,
+    string $masked_mobile = ''
+): array {
+    if (!filter_var($to_email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'No valid email address provided for this guest.'];
+    }
+    $mail = createMailer();
+    try {
+        $mail->addAddress($to_email, $guest_name);
+        $amount_fmt = number_format($refund_amount, 2);
+        $safeName = htmlspecialchars($guest_name, ENT_QUOTES, 'UTF-8');
+        $safeRef = htmlspecialchars($booking_ref, ENT_QUOTES, 'UTF-8');
+        $safeMob = htmlspecialchars($masked_mobile ?: 'your submitted GCash account', ENT_QUOTES, 'UTF-8');
+        $mail->isHTML(true);
+        $mail->Subject = "GCash Refund Details Received – {$booking_ref} – Santa Fe Beach Club";
+        $mail->Body = "
+            <div style='font-family:Arial,sans-serif;max-width:520px;margin:0 auto;'>
+                <div style='background:linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);padding:26px 30px;border-radius:12px 12px 0 0;color:#fff;'>
+                    <h2 style='margin:0;font-size:21px;'>GCash Details Received</h2>
+                    <p style='margin:6px 0 0;opacity:0.9;font-size:13px;'>Santa Fe Beach Club — Ready for Transfer Verification</p>
+                </div>
+                <div style='background:#fff;padding:26px 30px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;'>
+                    <p>Hi {$safeName},</p>
+                    <p>We received your GCash refund details ({$safeMob}) for booking <strong>{$safeRef}</strong> (refund amount: <strong>₱ {$amount_fmt}</strong>).</p>
+                    <p style='color:#4b5563;font-size:13px;line-height:1.6;'>Our accounting team will verify your details and send the transfer shortly. You will receive a receipt and confirmation link once the transfer is complete.</p>
+                </div>
+            </div>";
+        $mail->AltBody = "Hi {$guest_name}, we received your GCash refund details ({$masked_mobile}) for {$booking_ref} (PHP {$amount_fmt}). We will notify you once the transfer is completed.";
+        $mail->send();
+        return ['success' => true, 'error' => null];
+    } catch (Throwable $e) {
+        return ['success' => false, 'error' => $mail->ErrorInfo ?: $e->getMessage()];
+    }
+}
+
+/**
+ * Sends an email when a refund enters active processing with the payment provider.
+ */
+function sendRefundProcessingEmail(
+    string $to_email,
+    string $guest_name,
+    string $booking_ref,
+    float $refund_amount,
+    string $provider_ref = ''
+): array {
+    if (!filter_var($to_email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'No valid email address provided for this guest.'];
+    }
+    $mail = createMailer();
+    try {
+        $mail->addAddress($to_email, $guest_name);
+        $amount_fmt = number_format($refund_amount, 2);
+        $safeName = htmlspecialchars($guest_name, ENT_QUOTES, 'UTF-8');
+        $safeRef = htmlspecialchars($booking_ref, ENT_QUOTES, 'UTF-8');
+        $safeProv = htmlspecialchars($provider_ref, ENT_QUOTES, 'UTF-8');
+        $mail->isHTML(true);
+        $mail->Subject = "Refund Processing – {$booking_ref} – Santa Fe Beach Club";
+        $mail->Body = "
+            <div style='font-family:Arial,sans-serif;max-width:520px;margin:0 auto;'>
+                <div style='background:linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);padding:26px 30px;border-radius:12px 12px 0 0;color:#fff;'>
+                    <h2 style='margin:0;font-size:21px;'>Refund Now Processing</h2>
+                    <p style='margin:6px 0 0;opacity:0.9;font-size:13px;'>Santa Fe Beach Club — Booking {$safeRef}</p>
+                </div>
+                <div style='background:#fff;padding:26px 30px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;'>
+                    <p>Hi {$safeName},</p>
+                    <p>Your refund of <strong>₱ {$amount_fmt}</strong> for booking <strong>{$safeRef}</strong> is currently being processed by our payment provider.</p>
+                    " . ($safeProv !== '' ? "<p style='font-size:13px;color:#374151;'><strong>Provider Reference:</strong> {$safeProv}</p>" : '') . "
+                    <p style='color:#4b5563;font-size:13px;line-height:1.6;'>We will notify you immediately once the provider confirms completion.</p>
+                </div>
+            </div>";
+        $mail->AltBody = "Hi {$guest_name}, your refund of PHP {$amount_fmt} for {$booking_ref} is now processing." . ($provider_ref !== '' ? " Reference: {$provider_ref}." : '');
+        $mail->send();
+        return ['success' => true, 'error' => null];
+    } catch (Throwable $e) {
+        return ['success' => false, 'error' => $mail->ErrorInfo ?: $e->getMessage()];
+    }
+}
+
+/**
+ * Sends an email when part of a multi-payment refund has succeeded and a remaining balance is still pending.
+ */
+function sendRefundPartialCompletedEmail(
+    string $to_email,
+    string $guest_name,
+    string $booking_ref,
+    float $refunded_amount,
+    float $outstanding_amount,
+    string $provider_ref = ''
+): array {
+    if (!filter_var($to_email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'No valid email address provided for this guest.'];
+    }
+    $mail = createMailer();
+    try {
+        $mail->addAddress($to_email, $guest_name);
+        $refFmt = number_format($refunded_amount, 2);
+        $outFmt = number_format($outstanding_amount, 2);
+        $safeName = htmlspecialchars($guest_name, ENT_QUOTES, 'UTF-8');
+        $safeRef = htmlspecialchars($booking_ref, ENT_QUOTES, 'UTF-8');
+        $safeProv = htmlspecialchars($provider_ref, ENT_QUOTES, 'UTF-8');
+        $mail->isHTML(true);
+        $mail->Subject = "Partial Refund Completed – {$booking_ref} – Santa Fe Beach Club";
+        $mail->Body = "
+            <div style='font-family:Arial,sans-serif;max-width:520px;margin:0 auto;'>
+                <div style='background:linear-gradient(135deg, #0d9488 0%, #0f766e 100%);padding:26px 30px;border-radius:12px 12px 0 0;color:#fff;'>
+                    <h2 style='margin:0;font-size:21px;'>Partial Refund Completed</h2>
+                    <p style='margin:6px 0 0;opacity:0.9;font-size:13px;'>Santa Fe Beach Club — Booking {$safeRef}</p>
+                </div>
+                <div style='background:#fff;padding:26px 30px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;'>
+                    <p>Hi {$safeName},</p>
+                    <p>Part of your refund for booking <strong>{$safeRef}</strong> has been completed.</p>
+                    <div style='background:#f0fdfa;border-left:4px solid #0d9488;padding:14px 16px;margin:16px 0;border-radius:6px;font-size:14px;'>
+                        <div><strong>Refunded so far:</strong> ₱ {$refFmt}</div>
+                        <div style='margin-top:4px;'><strong>Remaining refund in progress:</strong> ₱ {$outFmt}</div>
+                    </div>
+                    " . ($safeProv !== '' ? "<p style='font-size:13px;color:#374151;'><strong>Latest Provider Reference:</strong> {$safeProv}</p>" : '') . "
+                    <p style='color:#4b5563;font-size:13px;line-height:1.6;'>Our team is completing the remaining payment transaction(s) and will email you once the full refund is finished.</p>
+                </div>
+            </div>";
+        $mail->AltBody = "Hi {$guest_name}, a partial refund of PHP {$refFmt} for {$booking_ref} has been completed. Remaining refund in progress: PHP {$outFmt}.";
+        $mail->send();
+        return ['success' => true, 'error' => null];
+    } catch (Throwable $e) {
+        return ['success' => false, 'error' => $mail->ErrorInfo ?: $e->getMessage()];
+    }
+}
+
+/**
+ * Sends an email when a refund encounters a provider failure or delay requiring resort follow-up.
+ */
+function sendRefundFailedOrDelayedEmail(
+    string $to_email,
+    string $guest_name,
+    string $booking_ref,
+    float $refund_amount,
+    string $detail = ''
+): array {
+    if (!filter_var($to_email, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'No valid email address provided for this guest.'];
+    }
+    $mail = createMailer();
+    try {
+        $mail->addAddress($to_email, $guest_name);
+        $amount_fmt = number_format($refund_amount, 2);
+        $safeName = htmlspecialchars($guest_name, ENT_QUOTES, 'UTF-8');
+        $safeRef = htmlspecialchars($booking_ref, ENT_QUOTES, 'UTF-8');
+        $safeDetail = htmlspecialchars($detail, ENT_QUOTES, 'UTF-8');
+        $mail->isHTML(true);
+        $mail->Subject = "Refund Delayed / Action Needed – {$booking_ref} – Santa Fe Beach Club";
+        $mail->Body = "
+            <div style='font-family:Arial,sans-serif;max-width:520px;margin:0 auto;'>
+                <div style='background:linear-gradient(135deg, #d97706 0%, #b45309 100%);padding:26px 30px;border-radius:12px 12px 0 0;color:#fff;'>
+                    <h2 style='margin:0;font-size:21px;'>Refund Processing Update</h2>
+                    <p style='margin:6px 0 0;opacity:0.9;font-size:13px;'>Santa Fe Beach Club — Booking {$safeRef}</p>
+                </div>
+                <div style='background:#fff;padding:26px 30px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;'>
+                    <p>Hi {$safeName},</p>
+                    <p>Your refund of <strong>₱ {$amount_fmt}</strong> for booking <strong>{$safeRef}</strong> encountered a processing delay or failure with the payment provider.</p>
+                    " . ($safeDetail !== '' ? "<div style='background:#fffbeb;border-left:4px solid #f59e0b;padding:12px 14px;margin:14px 0;border-radius:6px;font-size:13px;color:#92400e;'>{$safeDetail}</div>" : '') . "
+                    <p style='color:#4b5563;font-size:13px;line-height:1.6;'>Our accounting team has been alerted and is actively reconciling and retrying your refund. You do not need to submit a new refund request.</p>
+                </div>
+            </div>";
+        $mail->AltBody = "Hi {$guest_name}, your refund of PHP {$amount_fmt} for {$booking_ref} encountered a processing delay. Our team is reconciling it and will update you shortly.";
+        $mail->send();
+        return ['success' => true, 'error' => null];
+    } catch (Throwable $e) {
+        return ['success' => false, 'error' => $mail->ErrorInfo ?: $e->getMessage()];
+    }
+}
+
+/**
  * Sends a Pre-Arrival Check-in Reminder email to the guest.
  * Includes booking details, check-in instructions, and a link to
  * cancel or send an explanation if the guest cannot attend.
@@ -876,7 +1064,7 @@ function sendPreArrivalReminderEmail(
         // Balance section
         $balance_section = '';
         if ($balance_due > 0) {
-            $deadline_text = $balance_due_at !== '' ? date('F j, Y \a\t g:i A', strtotime($balance_due_at)) : 'one day before arrival';
+            $deadline_text = $balance_due_at !== '' ? htmlspecialchars($balance_due_at) : 'the agreed deadline';
             $safe_balance_url = htmlspecialchars($balance_url, ENT_QUOTES, 'UTF-8');
             $balance_section = "
                 <div style='background:#fef3c7;border-left:4px solid #f59e0b;padding:14px 18px;margin:18px 0;border-radius:6px;'>
@@ -975,7 +1163,7 @@ function sendPreArrivalReminderEmail(
 
         $mail->AltBody = "Hi {$guest_name}, your check-in at Santa Fe Beach Club is coming up on {$check_in}! "
             . "Booking: {$booking_ref}, Room: {$room_name}, Check-out: {$check_out}. "
-            . ($balance_due > 0 ? "Balance due: P" . number_format($balance_due, 2) . ($balance_due_at ? ' by ' . date('M j, Y g:i A', strtotime($balance_due_at)) : '') . ". Pay: {$balance_url} " : "")
+            . ($balance_due > 0 ? "Balance due: P" . number_format($balance_due, 2) . ($balance_due_at ? ' by ' . $balance_due_at : '') . ". Pay: {$balance_url} " : "")
             . "View your check-in pass: {$checkin_url} . "
             . "Can't make it? Send an explanation: {$explanation_url}";
 

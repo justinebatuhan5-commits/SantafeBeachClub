@@ -86,6 +86,8 @@ function sfbc_handle_cancel_booking_page(mysqli $conn): array
                 $cancel_stmt->execute();
 
                 if ($cancel_stmt->affected_rows === 1) {
+                    require_once __DIR__ . '/../services/refund_service.php';
+                    sf_refund_record_cancellation_snapshot($conn, $booking_id, (string)$booking['check_in'], (string)$booking['check_out']);
                     $checkin_fmt_log = date('M j, Y', strtotime($booking['check_in']));
                     $checkout_fmt_log = date('M j, Y', strtotime($booking['check_out']));
 

@@ -46,11 +46,33 @@
                                 <span class="info-label">Booking Reference</span>
                                 <span class="info-value" style="font-family: 'Courier New', monospace;">REF-<?php echo str_pad((string)($booking['id'] ?? ''), 3, '0', STR_PAD_LEFT); ?></span>
                             </div>
+                            <?php if (!empty($refund_breakdown)): ?>
+                            <div class="info-row">
+                                <span class="info-label">Total Verified Paid (<?php echo (int)($refund_breakdown['payment_count'] ?? 1); ?> payment<?php echo ((int)($refund_breakdown['payment_count'] ?? 1)) > 1 ? 's' : ''; ?>)</span>
+                                <span class="info-value">&#8369; <?php echo number_format((float)$refund_breakdown['total_paid'], 2); ?></span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Eligible Refund Amount</span>
+                                <span class="info-value" style="font-weight:700;color:#047857;">&#8369; <?php echo number_format((float)$refund_breakdown['eligible_refund'], 2); ?></span>
+                            </div>
+                            <?php if ((float)($refund_breakdown['refund_fee'] ?? 0) > 0): ?>
+                            <div class="info-row">
+                                <span class="info-label">Policy Deductions</span>
+                                <span class="info-value">&#8369; <?php echo number_format((float)$refund_breakdown['refund_fee'], 2); ?></span>
+                            </div>
+                            <?php endif; ?>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Policy Info -->
                         <div class="policy-info">
-                            <strong>Refund Policy:</strong> Your refund amount is based on our cancellation policy and when the refund is requested relative to your check-in date.
+                            <strong>Refund Policy:</strong>
+                            <?php if (!empty($refund_breakdown['policy']['policy_name'])): ?>
+                                <?php echo htmlspecialchars((string)$refund_breakdown['policy']['policy_name'], ENT_QUOTES, 'UTF-8'); ?>
+                                (<?php echo (int)($refund_breakdown['policy']['refund_percentage'] ?? 0); ?>% refundable).
+                            <?php else: ?>
+                                Your refund amount is based on our cancellation policy and when the booking was cancelled relative to your check-in date.
+                            <?php endif; ?>
                         </div>
 
                         <!-- Refund Reason -->

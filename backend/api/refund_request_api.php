@@ -1,10 +1,11 @@
 <?php
 /**
- * Refund Request API - Handle multi-step refund approval workflow
- * - Submit refund requests (guest or admin)
- * - Manager approval/rejection
- * - PayMongo refund processing
- * - Refund status tracking
+ * Refund Request API - Multi-payment, concurrency-safe refund approval & processing workflow
+ * - Submit refund requests (guest token or authenticated staff)
+ * - Retrieve full refund details (payments breakdown, items, history, attempts)
+ * - Manager approval / rejection / cancel approval
+ * - PayMongo Dashboard refund verification, sync, timeout reconciliation & safe retry
+ * - List refund requests by status with search and date filtering
  */
 
 require_once __DIR__ . '/../config/db.php';
@@ -14,6 +15,7 @@ require_once __DIR__ . '/../services/mailer.php';
 require_once __DIR__ . '/../services/paymongo.php';
 require_once __DIR__ . '/../helpers/refund_method_helper.php';
 require_once __DIR__ . '/../helpers/admin_session_helper.php';
+require_once __DIR__ . '/../services/refund_service.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -57,18 +59,72 @@ function require_refund_state_change_request(): void
     }
 }
 
-if (in_array($action, ['submit_request', 'approve', 'reject', 'cancel_approval', 'process_paymongo', 'sync_paymongo', 'send_refund_link'], true)) {
+$coreStateActions = ['submit_request', 'approve', 'reject', 'cancel_approval', 'process_paymongo', 'sync_paymongo', 'send_refund_link'];
+$extraStateActions = ['retry_paymongo'];
+if (in_array($action, array_merge($coreStateActions, $extraStateActions), true)) {
     require_refund_state_change_request();
 }
 
-if (in_array($action, ['approve', 'reject', 'cancel_approval', 'process_paymongo', 'sync_paymongo', 'send_refund_link'], true)) {
+$adminOnlyActions = ['approve', 'reject', 'cancel_approval', 'process_paymongo', 'sync_paymongo', 'send_refund_link', 'retry_paymongo'];
+if (in_array($action, $adminOnlyActions, true)) {
     require_admin_access();
+}
+
+function refund_dispatch_paymongo_email(mysqli $conn, int $requestId, array $result): void
+{
+    $booking = $result['booking'] ?? [];
+    $guestEmail = (string)($booking['guest_email'] ?? '');
+    $guestName = (string)($booking['guest_name'] ?? 'Guest');
+    $bookingId = (int)($booking['booking_id'] ?? 0);
+    if ($guestEmail === '' || $bookingId <= 0) {
+        return;
+    }
+    $bookingRef = 'REF-' . str_pad((string)$bookingId, 3, '0', STR_PAD_LEFT);
+    $status = (string)($result['status'] ?? '');
+    $providerRef = (string)($result['refund_id'] ?? '');
+    $itemId = (int)($result['item_id'] ?? 0);
+
+    if ($status === 'completed') {
+        sf_refund_send_notification_once($conn, $requestId, 'completed', $guestEmail, static fn() => sendRefundCompletedEmail(
+            $guestEmail,
+            $guestName,
+            $bookingRef,
+            (float)($result['refunded_amount'] ?? $booking['net_refund'] ?? 0),
+            $providerRef !== '' ? ('PayMongo Refund ' . $providerRef) : 'PayMongo Refund'
+        ));
+    } elseif ($status === 'partially_refunded') {
+        sf_refund_send_notification_once($conn, $requestId, 'partial_item_' . $itemId, $guestEmail, static fn() => sendRefundPartialCompletedEmail(
+            $guestEmail,
+            $guestName,
+            $bookingRef,
+            (float)($result['refunded_amount'] ?? 0),
+            (float)($result['outstanding_amount'] ?? 0),
+            $providerRef
+        ));
+    } elseif ($status === 'failed' || !empty($result['reconciliation_required'])) {
+        $eventKey = !empty($result['reconciliation_required']) ? ('timeout_item_' . $itemId) : ('failed_item_' . $itemId);
+        sf_refund_send_notification_once($conn, $requestId, $eventKey, $guestEmail, static fn() => sendRefundFailedOrDelayedEmail(
+            $guestEmail,
+            $guestName,
+            $bookingRef,
+            (float)($booking['net_refund'] ?? 0),
+            (string)($result['message'] ?? '')
+        ));
+    } elseif ($status === 'processing') {
+        sf_refund_send_notification_once($conn, $requestId, 'processing_item_' . $itemId, $guestEmail, static fn() => sendRefundProcessingEmail(
+            $guestEmail,
+            $guestName,
+            $bookingRef,
+            (float)($booking['net_refund'] ?? 0),
+            $providerRef
+        ));
+    }
 }
 
 try {
     if ($action === 'submit_request') {
-        // Admins may select a booking by ID. Guests must present the random
-        // cancellation token and the booking ID is then derived from it.
+        // Admins/receptionists may select a booking by ID. Guests must present the
+        // random cancellation token and the booking ID is derived strictly from it.
         $is_admin = refund_admin_authenticated();
         $is_staff = refund_staff_authenticated();
         $booking_id = $is_staff ? intval($_POST['booking_id'] ?? 0) : 0;
@@ -76,6 +132,8 @@ try {
         $reason = trim($_POST['reason'] ?? '');
         $preferred_method = in_array(($_POST['preferred_refund_method'] ?? ''), ['original_source', 'manual_gcash'], true)
             ? $_POST['preferred_refund_method'] : 'original_source';
+        $idempotency_key = trim((string)($_POST['idempotency_key'] ?? ''));
+        $idempotency_key = ($idempotency_key !== '' && strlen($idempotency_key) <= 100) ? $idempotency_key : null;
 
         if ($reason === '') {
             throw new Exception('A refund reason is required.');
@@ -88,11 +146,9 @@ try {
             throw new Exception('Booking ID is required.');
         }
 
-        // Resolve the booking from trusted server state. The guest path never
-        // accepts a numeric booking ID as proof of ownership.
+        // Resolve the booking from trusted server state.
         $bstmt = $conn->prepare("
-            SELECT b.id, b.guest_name, b.guest_email, b.check_in, b.check_out,
-                   b.status
+            SELECT b.id, b.guest_name, b.guest_email, b.check_in, b.check_out, b.status
             FROM bookings b
             WHERE " . ($is_staff ? 'b.id = ?' : 'b.cancellation_token = ?') . "
             LIMIT 1
@@ -115,142 +171,65 @@ try {
             ? (string)($_SESSION['admin_username'] ?? $_SESSION['receptionist_username'] ?? 'Staff')
             : (string)$booking['guest_name'];
 
-        // Never accept payment_id or amount from the client. Select a verified
-        // payment that belongs to the authorized booking.
-        $pstmt = $conn->prepare("
-            SELECT id, amount, payment_method
-            FROM payments
-            WHERE booking_id = ? AND status = 'verified'
-            ORDER BY paid_at DESC, id DESC
-            LIMIT 1
-        ");
+        // Verify at least one verified payment exists and method switches are respected.
+        $pstmt = $conn->prepare("SELECT id, amount, payment_method FROM payments WHERE booking_id = ? AND status = 'verified' ORDER BY paid_at ASC, id ASC");
         $pstmt->bind_param('i', $booking_id);
         $pstmt->execute();
-        $payment = $pstmt->get_result()->fetch_assoc();
+        $verifiedCount = $pstmt->get_result()->num_rows;
         $pstmt->close();
-
-        if (!$payment || (float)$payment['amount'] <= 0) {
+        if ($verifiedCount === 0) {
             throw new Exception('No verified payment found for this booking.');
         }
-        $payment_id = (int)$payment['id'];
-        $paymentMethod = (string)($payment['payment_method'] ?? '');
-        $isPayMongoPayment = stripos($paymentMethod, 'PayMongo') !== false;
-        $manualGcashAllowed = !$isPayMongoPayment || stripos($paymentMethod, 'GCash') !== false;
+
         $availableMethods = sf_refund_method_settings($conn);
-        if ($preferred_method === 'original_source' && $isPayMongoPayment && !$availableMethods['paymongo']) {
-            throw new Exception('PayMongo refunds are temporarily unavailable. Select another available refund method.');
+        if ($preferred_method === 'original_source' && !$availableMethods['paymongo'] && !$availableMethods['manual_gcash']) {
+            throw new Exception('Refund methods are temporarily unavailable.');
         }
-        if ($preferred_method === 'manual_gcash' && (!$availableMethods['manual_gcash'] || !$manualGcashAllowed)) {
+        if ($preferred_method === 'manual_gcash' && !$availableMethods['manual_gcash']) {
             throw new Exception('Manual GCash refunds are temporarily unavailable for this payment.');
         }
 
-        // Calculate refund amount based on cancellation policy
-        $policy = sf_get_cancellation_policy($booking['check_in'], $booking['check_out']);
-        $refund_percentage = $policy['refund_percentage'] ?? 0;
-        
-        $total_amount = (float)$payment['amount'];
+        // Delegate to centralized multi-payment, row-locked service (legacy bind shape "iisssddds" preserved inside service).
+        $created = sf_refund_submit_request(
+            $conn,
+            $booking_id,
+            $reason,
+            $preferred_method,
+            $request_type,
+            $requested_by,
+            $idempotency_key
+        );
 
-        $refund_amount = ($total_amount * $refund_percentage) / 100;
-        $refund_fee = $total_amount - $refund_amount;
-        if ($refund_amount < 0.01) {
-            throw new Exception('This cancellation policy produces a zero refund. No refund request can be created.');
-        }
-
-        // Check if refund request already exists and is pending
-        $check_stmt = $conn->prepare("
-            SELECT id, status FROM refund_requests 
-            WHERE booking_id = ? AND status IN ('requested', 'approved', 'awaiting_guest_details', 'details_submitted', 'processing')
-            LIMIT 1
-        ");
-        $check_stmt->bind_param("i", $booking_id);
-        $check_stmt->execute();
-        $existing = $check_stmt->get_result()->fetch_assoc();
-        $check_stmt->close();
-
-        if ($existing) {
-            throw new Exception('A refund request is already pending for this booking (Status: ' . $existing['status'] . ')');
-        }
-
-        // Create refund request
-        $net_refund = $refund_amount;
-        $schema_name = $conn->query('SELECT DATABASE()')->fetch_row()[0];
-        $column_check = $conn->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='refund_requests' AND column_name='preferred_refund_method'");
-        $column_check->bind_param('s', $schema_name); $column_check->execute();
-        $preference_ready = ((int)$column_check->get_result()->fetch_row()[0] === 1); $column_check->close();
-        if ($preference_ready) {
-            $req_stmt = $conn->prepare("INSERT INTO refund_requests (booking_id,payment_id,requested_by,request_type,status,reason,refund_amount,refund_fee,net_refund,preferred_refund_method) VALUES (?,?,?,?,'requested',?,?,?,?,?)");
-            $req_stmt->bind_param("iisssddds", $booking_id, $payment_id, $requested_by, $request_type, $reason, $refund_amount, $refund_fee, $net_refund, $preferred_method);
-        } else {
-            $req_stmt = $conn->prepare("INSERT INTO refund_requests (booking_id,payment_id,requested_by,request_type,status,reason,refund_amount,refund_fee,net_refund) VALUES (?,?,?,?,'requested',?,?,?,?)");
-            $req_stmt->bind_param("iisssddd", $booking_id, $payment_id, $requested_by, $request_type, $reason, $refund_amount, $refund_fee, $net_refund);
-        }
-        $req_stmt->execute();
-        $refund_request_id = $conn->insert_id;
-        $req_stmt->close();
-
-        if (!$refund_request_id) {
-            throw new Exception('Failed to create refund request.');
-        }
-
-        // Update booking with refund tracking
-        $update_stmt = $conn->prepare("
-            UPDATE bookings 
-            SET refund_request_id = ?, refund_status = 'requested'
-            WHERE id = ?
-        ");
-        $update_stmt->bind_param("ii", $refund_request_id, $booking_id);
-        $update_stmt->execute();
-        $update_stmt->close();
-
-        // Log to activity_logs
-        $admin_user = $_SESSION['admin_username'] ?? $_SESSION['receptionist_username'] ?? $requested_by;
-        $log_action = 'Refund Request Submitted';
-        $log_details = "Booking REF-" . str_pad($booking_id, 3, '0', STR_PAD_LEFT) . " - Reason: {$reason}. Amount: PHP " . number_format($refund_amount, 2) . " (Policy: {$policy['policy_name']})";
-        $log_ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        
-        $log_stmt = $conn->prepare("
-            INSERT INTO activity_logs (admin_username, action, details, ip_address)
-            VALUES (?, ?, ?, ?)
-        ");
-        $log_stmt->bind_param("ssss", $admin_user, $log_action, $log_details, $log_ip);
-        $log_stmt->execute();
-        $log_stmt->close();
-
-        // Create notification for admin
-        $notif_title = 'Refund Request Submitted';
-        $notif_msg = "{$booking['guest_name']} has requested a refund for booking REF-" . str_pad($booking_id, 3, '0', STR_PAD_LEFT) . ". Amount: PHP " . number_format($refund_amount, 2) . " (Fee: PHP " . number_format($refund_fee, 2) . ")";
-        $notif_type = 'alert';
-        
-        $notif_stmt = $conn->prepare("
-            INSERT INTO notifications (title, message, type, booking_id)
-            VALUES (?, ?, ?, ?)
-        ");
-        $notif_stmt->bind_param("sssi", $notif_title, $notif_msg, $notif_type, $booking_id);
-        $notif_stmt->execute();
-        $notif_stmt->close();
-
-        // Send confirmation email to guest
-        if (!empty($booking['guest_email'])) {
-            @sendRefundRequestConfirmationEmail(
-                $booking['guest_email'],
-                $booking['guest_name'],
-                'REF-' . str_pad($booking_id, 3, '0', STR_PAD_LEFT),
-                $net_refund,
-                $reason
+        // Send deduplicated confirmation email to guest (failure must never roll back DB).
+        if (empty($created['idempotent_replay']) && !empty($booking['guest_email'])) {
+            sf_refund_send_notification_once(
+                $conn,
+                (int)$created['refund_request_id'],
+                'requested',
+                (string)$booking['guest_email'],
+                static fn() => sendRefundRequestConfirmationEmail(
+                    (string)$booking['guest_email'],
+                    (string)$booking['guest_name'],
+                    'REF-' . str_pad((string)$booking_id, 3, '0', STR_PAD_LEFT),
+                    (float)$created['net_refund'],
+                    $reason
+                )
             );
         }
 
         $response['success'] = true;
         $response['message'] = 'Refund request submitted successfully. Awaiting manager approval.';
         $response['data'] = [
-            'refund_request_id' => $refund_request_id,
-            'refund_amount' => $refund_amount,
-            'refund_fee' => $refund_fee,
-            'policy' => $policy['policy_name']
+            'refund_request_id'   => (int)$created['refund_request_id'],
+            'refund_amount'       => (float)$created['refund_amount'],
+            'refund_fee'          => (float)$created['refund_fee'],
+            'total_paid'          => (float)($created['total_paid'] ?? $created['refund_amount']),
+            'previously_refunded' => (float)($created['previously_refunded'] ?? 0),
+            'payment_count'       => (int)($created['payment_count'] ?? 1),
+            'policy'              => (string)($created['policy'] ?? ''),
         ];
 
     } elseif ($action === 'get_request') {
-        // Get refund request details
         $request_id = intval($_GET['request_id'] ?? 0);
         $is_staff = refund_staff_authenticated();
         $booking_token = refund_request_token();
@@ -264,9 +243,11 @@ try {
         }
 
         $stmt = $conn->prepare("
-            SELECT r.*, b.guest_name, b.guest_email, b.accommodation_name,
-                   b.check_in, b.check_out, p.amount as original_amount,
-                   p.payment_method, d.transfer_reference, d.processed_at, d.guest_confirmed_at
+            SELECT r.*, b.guest_name, b.guest_email, b.guest_phone, b.accommodation_name,
+                   b.check_in, b.check_out, b.status AS booking_status, b.cancelled_at,
+                   p.amount AS original_amount, p.payment_method,
+                   d.gcash_account_name, d.gcash_mobile, d.transfer_reference,
+                   d.processed_at, d.guest_confirmed_at, d.email_verified_at
             FROM refund_requests r
             JOIN bookings b ON r.booking_id = b.id
             LEFT JOIN payments p ON r.payment_id = p.id
@@ -288,92 +269,90 @@ try {
             throw new Exception('Refund request not found.');
         }
 
+        $request['gcash_mobile_masked'] = !empty($request['gcash_mobile'])
+            ? sf_refund_mask_mobile((string)$request['gcash_mobile'])
+            : null;
+        if (!$is_staff) {
+            unset($request['gcash_mobile']);
+        }
+
+        $items = sf_refund_ensure_items_loaded($conn, $request_id);
+        $request['items'] = $items;
+
+        // Attach payment breakdown across all verified/refunded payments for this booking.
+        $breakdown = sf_refund_calculate_booking_breakdown($conn, [
+            'id'           => (int)$request['booking_id'],
+            'check_in'     => (string)$request['check_in'],
+            'check_out'    => (string)$request['check_out'],
+            'status'       => (string)$request['booking_status'],
+            'cancelled_at' => $request['cancelled_at'] ?? null,
+        ]);
+        $request['payments_breakdown'] = $breakdown['payments'];
+        $request['total_paid_amount'] = isset($request['total_paid_amount']) && $request['total_paid_amount'] !== null
+            ? (float)$request['total_paid_amount']
+            : (float)$breakdown['total_paid'];
+        $request['previously_refunded_amount'] = (float)($request['previously_refunded_amount'] ?? $breakdown['previously_refunded']);
+        $request['refunded_amount'] = (float)($request['refunded_amount'] ?? ($request['status'] === 'completed' ? $request['net_refund'] : 0));
+        $request['outstanding_amount'] = (float)($request['outstanding_amount'] ?? max(0.0, (float)$request['net_refund'] - (float)$request['refunded_amount']));
+        $request['policy_name'] = (string)($request['policy_name'] ?? $breakdown['policy']['policy_name'] ?? '');
+
+        // Status history & attempts
+        $history = [];
+        if (sf_refund_table_exists($conn, 'refund_status_history')) {
+            $hstmt = $conn->prepare('SELECT from_status, to_status, actor, actor_role, note, created_at FROM refund_status_history WHERE refund_request_id = ? ORDER BY created_at DESC, id DESC LIMIT 30');
+            if ($hstmt) {
+                $hstmt->bind_param('i', $request_id);
+                $hstmt->execute();
+                $hres = $hstmt->get_result();
+                while ($hrow = $hres->fetch_assoc()) {
+                    $history[] = $hrow;
+                }
+                $hstmt->close();
+            }
+        }
+        $request['history'] = $history;
+
+        $attempts = [];
+        if ($is_staff && sf_refund_table_exists($conn, 'refund_attempts')) {
+            $astmt = $conn->prepare('SELECT id, refund_item_id, attempt_no, channel, action, provider_refund_id, provider_status, http_status, outcome, error_message, actor, created_at FROM refund_attempts WHERE refund_request_id = ? ORDER BY id DESC LIMIT 20');
+            if ($astmt) {
+                $astmt->bind_param('i', $request_id);
+                $astmt->execute();
+                $ares = $astmt->get_result();
+                while ($arow = $ares->fetch_assoc()) {
+                    $attempts[] = $arow;
+                }
+                $astmt->close();
+            }
+        }
+        $request['attempts'] = $attempts;
+
         $response['success'] = true;
         $response['data'] = $request;
 
     } elseif ($action === 'approve') {
-        // Manager approves a refund request
         require_admin_access();
 
         $request_id = intval($_POST['request_id'] ?? 0);
-        $approved_by = $_SESSION['admin_username'] ?? 'system';
-
+        $approved_by = (string)($_SESSION['admin_username'] ?? 'system');
         if (!$request_id) {
             throw new Exception('Request ID is required.');
         }
 
-        $stmt = $conn->prepare("
-            SELECT r.*, b.guest_name, b.guest_email, b.accommodation_name,
-                   p.transaction_id, p.amount
-            FROM refund_requests r
-            JOIN bookings b ON r.booking_id = b.id
-            LEFT JOIN payments p ON r.payment_id = p.id
-            WHERE r.id = ? AND r.status = 'requested'
-            LIMIT 1
-        ");
-        $stmt->bind_param("i", $request_id);
-        $stmt->execute();
-        $refund = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
+        $refund = sf_refund_approve($conn, $request_id, $approved_by);
 
-        if (!$refund) {
-            throw new Exception('Refund request not found or already processed.');
-        }
-        if ((float)$refund['net_refund'] < 0.01) throw new Exception('A zero-value refund cannot be approved.');
-
-        // Update refund request status
-        $upd_stmt = $conn->prepare("
-            UPDATE refund_requests
-            SET status = 'approved', approved_by = ?, approved_at = NOW()
-            WHERE id = ?
-        ");
-        $upd_stmt->bind_param("si", $approved_by, $request_id);
-        $upd_stmt->execute();
-        $upd_stmt->close();
-
-        // Update booking refund status
-        $bupd_stmt = $conn->prepare("
-            UPDATE bookings
-            SET refund_status = 'approved'
-            WHERE id = ?
-        ");
-        $bupd_stmt->bind_param("i", $refund['booking_id']);
-        $bupd_stmt->execute();
-        $bupd_stmt->close();
-
-        // Log approval
-        $log_action = 'Refund Approved';
-        $log_details = "Refund request #{$request_id} for booking REF-" . str_pad($refund['booking_id'], 3, '0', STR_PAD_LEFT) . " approved. Amount: PHP " . number_format($refund['net_refund'], 2);
-        $log_ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        
-        $log_stmt = $conn->prepare("
-            INSERT INTO activity_logs (admin_username, action, details, ip_address)
-            VALUES (?, ?, ?, ?)
-        ");
-        $log_stmt->bind_param("ssss", $approved_by, $log_action, $log_details, $log_ip);
-        $log_stmt->execute();
-        $log_stmt->close();
-
-        // Send notification to guest
-        $notif_title = 'Refund Request Approved';
-        $notif_msg = "Your refund request for {$refund['accommodation_name']} has been approved for PHP " . number_format($refund['net_refund'], 2) . ". Payment processing is pending and the front desk will notify you when the refund has actually been issued.";
-        $notif_type = 'success';
-        
-        $notif_stmt = $conn->prepare("
-            INSERT INTO notifications (title, message, type, booking_id)
-            VALUES (?, ?, ?, ?)
-        ");
-        $notif_stmt->bind_param("sssi", $notif_title, $notif_msg, $notif_type, $refund['booking_id']);
-        $notif_stmt->execute();
-        $notif_stmt->close();
-
-        // Send email to guest
         if (!empty($refund['guest_email'])) {
-            @sendRefundApprovedEmail(
-                $refund['guest_email'],
-                $refund['guest_name'],
-                'REF-' . str_pad($refund['booking_id'], 3, '0', STR_PAD_LEFT),
-                (float)$refund['net_refund']
+            sf_refund_send_notification_once(
+                $conn,
+                $request_id,
+                'approved',
+                (string)$refund['guest_email'],
+                static fn() => sendRefundApprovedEmail(
+                    (string)$refund['guest_email'],
+                    (string)$refund['guest_name'],
+                    'REF-' . str_pad((string)$refund['booking_id'], 3, '0', STR_PAD_LEFT),
+                    (float)$refund['net_refund']
+                )
             );
         }
 
@@ -382,86 +361,29 @@ try {
         $response['data'] = ['refund_request_id' => $request_id];
 
     } elseif ($action === 'reject') {
-        // Manager rejects a refund request
         require_admin_access();
 
         $request_id = intval($_POST['request_id'] ?? 0);
         $rejection_reason = trim($_POST['rejection_reason'] ?? 'No reason provided');
-        $approved_by = $_SESSION['admin_username'] ?? 'system';
-
+        $approved_by = (string)($_SESSION['admin_username'] ?? 'system');
         if (!$request_id) {
             throw new Exception('Request ID is required.');
         }
 
-        $stmt = $conn->prepare("
-            SELECT r.*, b.guest_name, b.guest_email, b.accommodation_name
-            FROM refund_requests r
-            JOIN bookings b ON r.booking_id = b.id
-            WHERE r.id = ? AND r.status = 'requested'
-            LIMIT 1
-        ");
-        $stmt->bind_param("i", $request_id);
-        $stmt->execute();
-        $refund = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
+        $refund = sf_refund_reject($conn, $request_id, $rejection_reason, $approved_by);
 
-        if (!$refund) {
-            throw new Exception('Refund request not found or already processed.');
-        }
-
-        // Update refund request status
-        $upd_stmt = $conn->prepare("
-            UPDATE refund_requests
-            SET status = 'rejected', approved_by = ?, approved_at = NOW(), rejection_reason = ?
-            WHERE id = ?
-        ");
-        $upd_stmt->bind_param("ssi", $approved_by, $rejection_reason, $request_id);
-        $upd_stmt->execute();
-        $upd_stmt->close();
-
-        // Update booking refund status
-        $bupd_stmt = $conn->prepare("
-            UPDATE bookings
-            SET refund_status = 'rejected'
-            WHERE id = ?
-        ");
-        $bupd_stmt->bind_param("i", $refund['booking_id']);
-        $bupd_stmt->execute();
-        $bupd_stmt->close();
-
-        // Log rejection
-        $log_action = 'Refund Rejected';
-        $log_details = "Refund request #{$request_id} for booking REF-" . str_pad($refund['booking_id'], 3, '0', STR_PAD_LEFT) . " rejected. Reason: {$rejection_reason}";
-        $log_ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        
-        $log_stmt = $conn->prepare("
-            INSERT INTO activity_logs (admin_username, action, details, ip_address)
-            VALUES (?, ?, ?, ?)
-        ");
-        $log_stmt->bind_param("ssss", $approved_by, $log_action, $log_details, $log_ip);
-        $log_stmt->execute();
-        $log_stmt->close();
-
-        // Send notification to guest
-        $notif_title = 'Refund Request Rejected';
-        $notif_msg = "Your refund request for {$refund['accommodation_name']} has been rejected. Reason: {$rejection_reason}";
-        $notif_type = 'warning';
-        
-        $notif_stmt = $conn->prepare("
-            INSERT INTO notifications (title, message, type, booking_id)
-            VALUES (?, ?, ?, ?)
-        ");
-        $notif_stmt->bind_param("sssi", $notif_title, $notif_msg, $notif_type, $refund['booking_id']);
-        $notif_stmt->execute();
-        $notif_stmt->close();
-
-        // Send email to guest
         if (!empty($refund['guest_email'])) {
-            @sendRefundRejectedEmail(
-                $refund['guest_email'],
-                $refund['guest_name'],
-                'REF-' . str_pad($refund['booking_id'], 3, '0', STR_PAD_LEFT),
-                $rejection_reason
+            sf_refund_send_notification_once(
+                $conn,
+                $request_id,
+                'rejected',
+                (string)$refund['guest_email'],
+                static fn() => sendRefundRejectedEmail(
+                    (string)$refund['guest_email'],
+                    (string)$refund['guest_name'],
+                    'REF-' . str_pad((string)$refund['booking_id'], 3, '0', STR_PAD_LEFT),
+                    $rejection_reason
+                )
             );
         }
 
@@ -474,7 +396,9 @@ try {
         $request_id = intval($_POST['request_id'] ?? 0);
         $reason = trim((string)($_POST['reason'] ?? 'Refund approval cancelled by management.'));
         $actor = (string)($_SESSION['admin_username'] ?? 'system');
-        if (!$request_id || $reason === '') throw new Exception('Request ID and reason are required.');
+        if (!$request_id || $reason === '') {
+            throw new Exception('Request ID and reason are required.');
+        }
 
         $conn->begin_transaction();
         try {
@@ -489,22 +413,38 @@ try {
             $stmt->execute();
             $refund = $stmt->get_result()->fetch_assoc();
             $stmt->close();
-            if (!$refund) throw new RuntimeException('Only an approved, unprocessed refund can be cancelled.');
+            if (!$refund) {
+                throw new RuntimeException('Only an approved, unprocessed refund can be cancelled.');
+            }
 
+            $extraSet = sf_refund_column_exists($conn, 'refund_requests', 'outstanding_amount') ? ', outstanding_amount=0.00' : '';
             $update = $conn->prepare("
                 UPDATE refund_requests
-                SET status='rejected', rejection_reason=?, approved_by=?, approved_at=NOW()
+                SET status='rejected', rejection_reason=?, approved_by=?, approved_at=NOW(){$extraSet}
                 WHERE id=? AND status='approved'
             ");
             $update->bind_param('ssi', $reason, $actor, $request_id);
             $update->execute();
-            if ($update->affected_rows !== 1) throw new RuntimeException('Refund approval was not cancelled.');
+            if ($update->affected_rows !== 1) {
+                throw new RuntimeException('Refund approval was not cancelled.');
+            }
             $update->close();
+
+            if (sf_refund_table_exists($conn, 'refund_request_items')) {
+                $iupd = $conn->prepare("UPDATE refund_request_items SET status='cancelled' WHERE refund_request_id=? AND status='pending'");
+                if ($iupd) {
+                    $iupd->bind_param('i', $request_id);
+                    $iupd->execute();
+                    $iupd->close();
+                }
+            }
 
             $bookingUpdate = $conn->prepare("UPDATE bookings SET refund_status='rejected' WHERE id=?");
             $bookingUpdate->bind_param('i', $refund['booking_id']);
             $bookingUpdate->execute();
             $bookingUpdate->close();
+
+            sf_refund_log_history($conn, $request_id, null, 'approved', 'rejected', $actor, 'admin', 'Approval cancelled: ' . $reason);
 
             $actionName = 'Refund Approval Cancelled';
             $details = 'Refund request #' . $request_id . ' was cancelled before payment processing. Reason: ' . $reason;
@@ -528,11 +468,17 @@ try {
         }
 
         if (!empty($refund['guest_email'])) {
-            @sendRefundRejectedEmail(
-                $refund['guest_email'],
-                $refund['guest_name'],
-                'REF-' . str_pad($refund['booking_id'], 3, '0', STR_PAD_LEFT),
-                $reason
+            sf_refund_send_notification_once(
+                $conn,
+                $request_id,
+                'approval_cancelled',
+                (string)$refund['guest_email'],
+                static fn() => sendRefundRejectedEmail(
+                    (string)$refund['guest_email'],
+                    (string)$refund['guest_name'],
+                    'REF-' . str_pad((string)$refund['booking_id'], 3, '0', STR_PAD_LEFT),
+                    $reason
+                )
             );
         }
         $response['success'] = true;
@@ -543,7 +489,9 @@ try {
         sf_require_refund_method($conn, 'paymongo');
         $request_id = intval($_POST['request_id'] ?? 0);
         $refundLink = trim((string)($_POST['refund_link'] ?? ''));
-        if (!$request_id) throw new Exception('Refund request ID is required.');
+        if (!$request_id) {
+            throw new Exception('Refund request ID is required.');
+        }
 
         $parts = parse_url($refundLink);
         if ($refundLink === '' || strlen($refundLink) > 2048
@@ -557,22 +505,26 @@ try {
                                       b.guest_name, b.guest_email
                                FROM refund_requests r
                                JOIN bookings b ON b.id = r.booking_id
-                               WHERE r.id = ? AND r.status IN ('approved','processing')
+                               WHERE r.id = ? AND (r.status IN ('approved','processing') OR r.status IN ('partially_refunded','failed'))
                                LIMIT 1");
         $stmt->bind_param('i', $request_id);
         $stmt->execute();
         $refund = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-        if (!$refund) throw new Exception('Only an approved or processing refund can receive a PayMongo link.');
-        if ((float)$refund['net_refund'] < 0.01) throw new Exception('A zero-value refund cannot receive a PayMongo link.');
+        if (!$refund) {
+            throw new Exception('Only an approved, processing, partially refunded, or failed refund can receive a PayMongo link.');
+        }
+        if ((float)$refund['net_refund'] < 0.01) {
+            throw new Exception('A zero-value refund cannot receive a PayMongo link.');
+        }
         if (!filter_var($refund['guest_email'], FILTER_VALIDATE_EMAIL)) {
             throw new Exception('This guest does not have a valid email address. Update the booking first.');
         }
 
-        $bookingRef = 'REF-' . str_pad($refund['booking_id'], 3, '0', STR_PAD_LEFT);
+        $bookingRef = 'REF-' . str_pad((string)$refund['booking_id'], 3, '0', STR_PAD_LEFT);
         $mailResult = sendPayMongoRefundLinkEmail(
-            $refund['guest_email'],
-            $refund['guest_name'],
+            (string)$refund['guest_email'],
+            (string)$refund['guest_name'],
             $bookingRef,
             (float)$refund['net_refund'],
             $refundLink
@@ -597,142 +549,186 @@ try {
         require_admin_access();
         sf_require_refund_method($conn, 'paymongo');
         $request_id = intval($_POST['request_id'] ?? 0);
+        $item_id = intval($_POST['item_id'] ?? 0) ?: null;
         $submittedRefundId = trim((string)($_POST['paymongo_refund_id'] ?? ''));
+        $actor = (string)($_SESSION['admin_username'] ?? 'system');
+
         if (!$request_id || !preg_match('/^ref_[A-Za-z0-9]+$/D', $submittedRefundId)) {
             throw new Exception('A valid PayMongo refund ID is required.');
         }
 
-        $stmt = $conn->prepare("SELECT r.id, r.booking_id, r.payment_id, r.net_refund,
-                                      p.transaction_id, p.amount, p.status AS payment_status
-                               FROM refund_requests r
-                               JOIN payments p ON p.id = r.payment_id AND p.booking_id = r.booking_id
-                               WHERE r.id = ? AND r.status = 'approved' LIMIT 1");
-        $stmt->bind_param('i', $request_id);
-        $stmt->execute();
-        $refund = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if (!$refund || $refund['payment_status'] !== 'verified') throw new Exception('Approved refund or verified payment was not found.');
-        $paymentId = (string)$refund['transaction_id'];
-        $amountCentavos = (int)round((float)$refund['net_refund'] * 100);
-        if (!preg_match('/^pay_[A-Za-z0-9]+$/D', $paymentId) || $amountCentavos < 100
-            || $amountCentavos > (int)round((float)$refund['amount'] * 100)) {
-            throw new Exception('The stored PayMongo payment or refund amount is invalid.');
-        }
+        if (sf_refund_table_exists($conn, 'refund_request_items')) {
+            // Multi-payment verified flow via PayMongoService::retrieveRefund (no DB locks during API call).
+            $result = sf_refund_record_paymongo(
+                $conn,
+                $request_id,
+                $submittedRefundId,
+                $actor,
+                $item_id,
+                static fn(string $refId): array => PayMongoService::retrieveRefund($refId)
+            );
+            refund_dispatch_paymongo_email($conn, $request_id, $result);
 
-        // The administrator creates the refund in PayMongo Dashboard. The ID
-        // is only accepted after PayMongo returns matching provider data.
-        $provider = PayMongoService::retrieveRefund($submittedRefundId);
-        if (!$provider['success']) throw new Exception($provider['error']);
-        $resource = $provider['data'];
-        $attributes = $resource['attributes'] ?? [];
-        $providerRefundId = (string)($resource['id'] ?? '');
-        $providerStatus = strtolower((string)($attributes['status'] ?? ''));
-        if ($providerRefundId !== $submittedRefundId
-            || ($attributes['payment_id'] ?? '') !== $paymentId
-            || (int)($attributes['amount'] ?? 0) !== $amountCentavos
-            || ($attributes['currency'] ?? '') !== 'PHP'
-            || !in_array($providerStatus, ['pending', 'processing', 'succeeded'], true)) {
-            throw new Exception('PayMongo returned refund details that do not match this booking.');
-        }
-
-        $localStatus = $providerStatus === 'succeeded' ? 'completed' : 'processing';
-        $conn->begin_transaction();
-        try {
-            $completedSql = $localStatus === 'completed' ? 'NOW()' : 'NULL';
-            $upd = $conn->prepare("UPDATE refund_requests SET status=?, paymongo_refund_id=?, paymongo_status=?, completed_at={$completedSql} WHERE id=? AND status='approved'");
-            $upd->bind_param('sssi', $localStatus, $providerRefundId, $providerStatus, $request_id);
-            $upd->execute();
-            if ($upd->affected_rows !== 1) throw new Exception('Refund status changed before it could be saved.');
-            $upd->close();
-            $book = $conn->prepare('UPDATE bookings SET refund_status=? WHERE id=?');
-            $book->bind_param('si', $localStatus, $refund['booking_id']);
-            $book->execute();
-            $book->close();
-            if ($localStatus === 'completed') {
-                $pay = $conn->prepare("UPDATE payments SET status='refunded' WHERE id=? AND booking_id=? AND status='verified'");
-                $pay->bind_param('ii', $refund['payment_id'], $refund['booking_id']);
-                $pay->execute();
-                if ($pay->affected_rows !== 1) throw new Exception('Payment could not be marked refunded.');
-                $pay->close();
+            $response['success'] = (bool)$result['success'];
+            $response['message'] = (string)$result['message'];
+            $response['data'] = [
+                'refund_id'               => $result['refund_id'] ?? $submittedRefundId,
+                'status'                  => $result['status'] ?? 'processing',
+                'item_id'                 => $result['item_id'] ?? $item_id,
+                'item_status'             => $result['item_status'] ?? null,
+                'refunded_amount'         => $result['refunded_amount'] ?? null,
+                'outstanding_amount'      => $result['outstanding_amount'] ?? null,
+                'reconciliation_required' => !empty($result['reconciliation_required']),
+            ];
+        } else {
+            // Legacy single-payment fallback before migration is applied.
+            $stmt = $conn->prepare("SELECT r.id, r.booking_id, r.payment_id, r.net_refund, p.transaction_id, p.amount, p.status AS payment_status FROM refund_requests r JOIN payments p ON p.id = r.payment_id AND p.booking_id = r.booking_id WHERE r.id = ? AND r.status IN ('approved','failed') LIMIT 1");
+            $stmt->bind_param('i', $request_id);
+            $stmt->execute();
+            $refund = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if (!$refund || $refund['payment_status'] !== 'verified') {
+                throw new Exception('Approved refund or verified payment was not found.');
             }
-            $conn->commit();
-        } catch (Throwable $e) {
-            $conn->rollback();
-            throw $e;
+            $provider = PayMongoService::retrieveRefund($submittedRefundId);
+            if (!$provider['success']) {
+                throw new Exception($provider['error']);
+            }
+            $resource = $provider['data'];
+            $attributes = $resource['attributes'] ?? [];
+            $providerRefundId = (string)($resource['id'] ?? '');
+            $providerStatus = strtolower((string)($attributes['status'] ?? ''));
+            if ($providerRefundId !== $submittedRefundId
+                || ($attributes['payment_id'] ?? '') !== (string)$refund['transaction_id']
+                || (int)($attributes['amount'] ?? 0) !== (int)round((float)$refund['net_refund'] * 100)
+                || ($attributes['currency'] ?? '') !== 'PHP'
+                || !in_array($providerStatus, ['pending', 'processing', 'succeeded', 'failed'], true)) {
+                throw new Exception('PayMongo returned refund details that do not match this booking.');
+            }
+            $localStatus = $providerStatus === 'succeeded' ? 'completed' : ($providerStatus === 'failed' ? 'failed' : 'processing');
+            $conn->begin_transaction();
+            try {
+                $completedSql = $localStatus === 'completed' ? 'NOW()' : 'NULL';
+                $upd = $conn->prepare("UPDATE refund_requests SET status=?, paymongo_refund_id=?, paymongo_status=?, completed_at={$completedSql} WHERE id=? AND status IN ('approved','failed')");
+                $upd->bind_param('sssi', $localStatus, $providerRefundId, $providerStatus, $request_id);
+                $upd->execute();
+                if ($upd->affected_rows !== 1) {
+                    throw new Exception('Refund status changed before it could be saved.');
+                }
+                $upd->close();
+                $book = $conn->prepare('UPDATE bookings SET refund_status=? WHERE id=?');
+                $book->bind_param('si', $localStatus, $refund['booking_id']);
+                $book->execute();
+                $book->close();
+                if ($localStatus === 'completed') {
+                    $pay = $conn->prepare("UPDATE payments SET status='refunded' WHERE id=? AND booking_id=? AND status='verified'");
+                    $pay->bind_param('ii', $refund['payment_id'], $refund['booking_id']);
+                    $pay->execute();
+                    if ($pay->affected_rows !== 1) {
+                        throw new Exception('Payment could not be marked refunded.');
+                    }
+                    $pay->close();
+                }
+                $conn->commit();
+            } catch (Throwable $e) {
+                $conn->rollback();
+                throw $e;
+            }
+            $response['success'] = true;
+            $response['message'] = $localStatus === 'completed' ? 'PayMongo verified the refund as succeeded.' : ($localStatus === 'failed' ? 'PayMongo reported that this refund failed.' : 'PayMongo accepted the refund and is processing it.');
+            $response['data'] = ['refund_id' => $providerRefundId, 'status' => $localStatus];
         }
-        $response['success'] = true;
-        $response['message'] = $localStatus === 'completed' ? 'PayMongo verified the refund as succeeded.' : 'PayMongo accepted the refund and is processing it.';
-        $response['data'] = ['refund_id' => $providerRefundId, 'status' => $localStatus];
 
     } elseif ($action === 'sync_paymongo') {
         require_admin_access();
         sf_require_refund_method($conn, 'paymongo');
         $request_id = intval($_POST['request_id'] ?? 0);
-        $stmt = $conn->prepare("SELECT r.*, p.transaction_id FROM refund_requests r JOIN payments p ON p.id=r.payment_id AND p.booking_id=r.booking_id WHERE r.id=? AND r.status='processing' LIMIT 1");
-        $stmt->bind_param('i', $request_id);
-        $stmt->execute();
-        $refund = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if (!$refund || empty($refund['paymongo_refund_id'])) throw new Exception('Processing refund was not found.');
-        $provider = PayMongoService::retrieveRefund((string)$refund['paymongo_refund_id']);
-        if (!$provider['success']) throw new Exception($provider['error']);
-        $resource = $provider['data'];
-        $attributes = $resource['attributes'] ?? [];
-        $providerStatus = strtolower((string)($attributes['status'] ?? ''));
-        if (($resource['id'] ?? '') !== $refund['paymongo_refund_id']
-            || ($attributes['payment_id'] ?? '') !== $refund['transaction_id']
-            || (int)($attributes['amount'] ?? 0) !== (int)round((float)$refund['net_refund'] * 100)
-            || !in_array($providerStatus, ['pending', 'processing', 'succeeded', 'failed'], true)) {
-            throw new Exception('PayMongo refund verification did not match this request.');
-        }
-        if ($providerStatus === 'succeeded') {
-            $conn->begin_transaction();
-            try {
-                $upd = $conn->prepare("UPDATE refund_requests SET status='completed', paymongo_status='succeeded', completed_at=NOW() WHERE id=? AND status='processing'");
-                $upd->bind_param('i', $request_id); $upd->execute();
-                if ($upd->affected_rows !== 1) throw new Exception('Refund status changed before completion.');
-                $book = $conn->prepare("UPDATE bookings SET refund_status='completed' WHERE id=?");
-                $book->bind_param('i', $refund['booking_id']); $book->execute();
-                $pay = $conn->prepare("UPDATE payments SET status='refunded' WHERE id=? AND booking_id=? AND status='verified'");
-                $pay->bind_param('ii', $refund['payment_id'], $refund['booking_id']); $pay->execute();
-                if ($pay->affected_rows !== 1) throw new Exception('Payment could not be marked refunded.');
-                $conn->commit();
-            } catch (Throwable $e) { $conn->rollback(); throw $e; }
-            $response['success'] = true;
-            $response['message'] = 'PayMongo verified the refund as succeeded.';
-            $response['data'] = ['status' => 'completed'];
-        } else {
-            $upd = $conn->prepare('UPDATE refund_requests SET paymongo_status=? WHERE id=?');
-            $upd->bind_param('si', $providerStatus, $request_id); $upd->execute(); $upd->close();
-            $response['success'] = true;
-            $response['message'] = $providerStatus === 'failed' ? 'PayMongo reports that this refund failed.' : 'The refund is still being processed by PayMongo.';
-            $response['data'] = ['status' => 'processing', 'provider_status' => $providerStatus];
+        $item_id = intval($_POST['item_id'] ?? 0) ?: null;
+        $actor = (string)($_SESSION['admin_username'] ?? 'system');
+
+        $result = sf_refund_sync_paymongo(
+            $conn,
+            $request_id,
+            $actor,
+            $item_id,
+            static fn(string $refId): array => PayMongoService::retrieveRefund($refId)
+        );
+        refund_dispatch_paymongo_email($conn, $request_id, $result);
+
+        $response['success'] = (bool)$result['success'];
+        $response['message'] = (string)$result['message'];
+        $response['data'] = [
+            'status'                  => $result['status'] ?? 'processing',
+            'provider_status'         => $result['provider_status'] ?? null,
+            'item_id'                 => $result['item_id'] ?? $item_id,
+            'reconciliation_required' => !empty($result['reconciliation_required']),
+        ];
+
+    } elseif ($action === 'retry_paymongo') {
+        require_admin_access();
+        sf_require_refund_method($conn, 'paymongo');
+        $request_id = intval($_POST['request_id'] ?? 0);
+        $item_id = intval($_POST['item_id'] ?? 0);
+        $actor = (string)($_SESSION['admin_username'] ?? 'system');
+        if (!$request_id || !$item_id) {
+            throw new Exception('Refund request ID and payment item ID are required to verify and unlock retry.');
         }
 
+        $retry = sf_refund_prepare_retry(
+            $conn,
+            $request_id,
+            $item_id,
+            $actor,
+            static fn(string $refId): array => PayMongoService::retrieveRefund($refId)
+        );
+
+        $response['success'] = true;
+        $response['message'] = (string)$retry['message'];
+        $response['data'] = $retry;
+
     } elseif ($action === 'list_pending') {
-        // Get all pending refund requests (admin only)
         require_admin_access();
 
         $status = trim($_GET['status'] ?? 'requested');
+        if (!in_array($status, SF_REFUND_STATUSES, true)) {
+            $status = 'requested';
+        }
+        $search = trim((string)($_GET['q'] ?? ''));
+
+        $where = 'WHERE r.status = ?';
+        $types = 's';
+        $params = [$status];
+        if ($search !== '') {
+            if (preg_match('/^(?:REF-)?0*([1-9][0-9]*)$/i', $search, $m)) {
+                $where .= ' AND (r.booking_id = ? OR b.guest_name LIKE ?)';
+                $types .= 'is';
+                $params[] = (int)$m[1];
+                $params[] = '%' . $search . '%';
+            } else {
+                $where .= ' AND (b.guest_name LIKE ? OR b.guest_email LIKE ?)';
+                $types .= 'ss';
+                $params[] = '%' . $search . '%';
+                $params[] = '%' . $search . '%';
+            }
+        }
 
         $query = "
             SELECT r.id, r.booking_id, r.requested_by, r.status, r.reason,
                    r.refund_amount, r.refund_fee, r.net_refund,
                    r.approved_by, r.approved_at, r.requested_at,
                    b.guest_name, b.guest_email, b.accommodation_name,
-                   b.check_in, b.check_out
+                   b.check_in, b.check_out, b.cancelled_at
             FROM refund_requests r
             JOIN bookings b ON r.booking_id = b.id
-            WHERE r.status = ?
+            {$where}
             ORDER BY r.requested_at DESC
         ";
 
         $stmt = $conn->prepare($query);
-        $stmt->bind_param("s", $status);
+        $stmt->bind_param($types, ...$params);
         $stmt->execute();
         $result = $stmt->get_result();
         $refunds = [];
-
         while ($row = $result->fetch_assoc()) {
             $refunds[] = $row;
         }
@@ -745,11 +741,10 @@ try {
         throw new Exception('Invalid action.');
     }
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     $response['success'] = false;
     $response['message'] = $e->getMessage();
 }
 
 echo json_encode($response);
 exit;
-?>

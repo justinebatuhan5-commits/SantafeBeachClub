@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../helpers/balance_payment_helper.php';
+require_once __DIR__ . '/../services/refund_service.php';
 
 /**
  * Resolve guest portal state for my_booking.php (handles logout, discount totals,
@@ -22,6 +24,8 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
     $booking    = $guest_data['booking'] ?? null;
     $discountBooking = null;
     $verifiedPaid = 0.0;
+    $awaitingVerification = false;
+    $fullPayment = false;
 
     // Keep Senior/PWD guests inside their normal account. Load the authoritative
     // discount totals here instead of redirecting to the private payment workflow.
@@ -34,11 +38,9 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
             LIMIT 1
         ', [(int)$booking['id']])->get_result()->fetch_assoc();
 
-        $verifiedPaid = (float)(pm_query($conn, "
-            SELECT COALESCE(SUM(amount), 0)
-            FROM payments
-            WHERE booking_id=? AND status='verified'
-        ", [(int)$booking['id']])->get_result()->fetch_row()[0] ?? 0);
+        $financial = sf_booking_financials($conn, (int)$booking['id']);
+        $verifiedPaid = $financial['amount_paid'] ?? 0;
+        $awaitingVerification = (bool)pm_query($conn, "SELECT 1 FROM payments WHERE booking_id=? AND status='pending' AND payment_method IN ('Bank Deposit','GCash QR','GCash (Manual QR)') LIMIT 1", [(int)$booking['id']])->get_result()->fetch_row();
 
         if ($discountBooking) {
             $_SESSION['discount_tokens'][(int)$booking['id']] = $discountBooking['token'];
@@ -62,6 +64,7 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
     $checkin_url = '';
     $cancel_url = '';
     $qr_data_uri = '';
+    $balanceDeadline = '';
     $cancel_policy = [];
     $cancellation_deadline_hours = 0;
     $deadline_formatted = '';
@@ -76,24 +79,24 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
     $hold_window_seconds = 1800;
     $is_payment_expired = false;
     $eta_display = '2:00 PM';
+    $refund_summary = null;
 
     // If a verified session exists, compute extra display values
     if ($booking) {
         $nights = max(1, (int)($booking['nights'] ?? 1));
+        $total_amount = $financial['total_cost'];
+        $fullPayment = $financial['full_payment'] || ($discountBooking && $discountBooking['deposit_centavos'] == $discountBooking['total_centavos']);
+        $deposit_paid = $verifiedPaid;
         if ($discountBooking) {
             $original_amount = (int)$discountBooking['original_centavos'] / 100;
-            $total_amount = (int)$discountBooking['total_centavos'] / 100;
             $required_deposit = (int)$discountBooking['deposit_centavos'] / 100;
             $discount_amount = max(0, $original_amount - $total_amount);
-            $deposit_paid = $verifiedPaid;
         } else {
-            $original_amount = $payment ? (float)$payment['amount'] * 2 : 0;
-            $total_amount = $original_amount;
-            $required_deposit = $total_amount / 2;
-            $discount_amount = 0.0;
-            $deposit_paid = $verifiedPaid > 0 ? $verifiedPaid : ($payment ? (float)$payment['amount'] : 0);
+            $discount_amount = (float)($financial['discount_amount'] ?? 0);
+            $original_amount = $total_amount === null ? null : $total_amount + $discount_amount;
+            $required_deposit = $financial['initial_amount'] ?? null;
         }
-        $remaining = max(0, $total_amount - $deposit_paid);
+        $remaining = $financial['balance_due'];
         $checkin_fmt   = date('D, d M Y', strtotime($booking['check_in']));
         $checkout_fmt  = date('D, d M Y', strtotime($booking['check_out']));
 
@@ -109,7 +112,7 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
             'Checked Out'     => ['bg' => '#F3F4F6', 'color' => '#374151', 'icon' => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>'],
             'Cancelled'       => ['bg' => '#FEE2E2', 'color' => '#991B1B', 'icon' => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'],
         ];
-        $bk_status    = $booking['status'] ?? 'Pending';
+        $bk_status    = $financial['status'] ?? 'Pending';
         $status_style = $status_colors[$bk_status] ?? $status_colors['Pending'];
 
         $pay_status_colors = [
@@ -121,27 +124,19 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
         $pay_status = $verifiedPaid > 0 ? 'verified' : strtolower($payment['payment_status'] ?? 'pending');
         $pay_style  = $pay_status_colors[$pay_status] ?? $pay_status_colors['pending'];
 
-        // QR Code — reuse saved QR file if it exists, otherwise generate
+        // Use current booking state even if the guest logged in before verification.
         $base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
                   . '://' . $_SERVER['HTTP_HOST']
                   . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
-        $checkin_url = $base_url . '/checkin?ref=' . urlencode($booking['booking_ref']) . '&token=' . urlencode($booking['checkin_token'] ?? '');
+        $checkin_url = $base_url . '/checkin?ref=' . urlencode($booking['booking_ref']) . '&token=' . urlencode($financial['checkin_token'] ?? '');
         $cancel_url  = $booking['cancel_url'] ?? ($base_url . '/cancel_booking?token=' . urlencode($booking['cancellation_token'] ?? ''));
 
-        $qr_dir  = dirname(__DIR__, 2) . '/frontend/assets/qrcodes/';
-        $qr_file = $qr_dir . 'qr_booking_' . $booking['id'] . '.png';
-        if (!file_exists($qr_file)) {
-            if (!is_dir($qr_dir)) {
-                mkdir($qr_dir, 0777, true);
-            }
-            QRcode::png($checkin_url, $qr_file, QR_ECLEVEL_H, 6, 4);
-        }
-        $qr_data_uri = file_exists($qr_file)
-            ? 'data:image/png;base64,' . base64_encode(file_get_contents($qr_file))
-            : '';
+        $qr_data_uri = sf_checkin_pass($financial, $checkin_url);
+        $balanceDeadline = sf_balance_deadline_label($conn, $financial);
 
-        // Dynamic Cancellation Policy (based on nights booked)
-        $cancel_policy = sf_get_cancellation_policy($booking['check_in'] ?? '', $booking['check_out'] ?? '');
+        // Dynamic Cancellation Policy (uses cancelled_at snapshot if booking is already cancelled)
+        $policy_subject = $financial ? array_merge($booking, $financial) : $booking;
+        $cancel_policy = sf_refund_evaluate_policy($policy_subject);
         $cancellation_deadline_hours = $cancel_policy['deadline_hours'];
         $deadline_formatted = $cancel_policy['deadline_formatted'];
         $is_cancellation_expired = $cancel_policy['is_expired'];
@@ -152,8 +147,11 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
 
         $can_cancel = in_array($bk_status, ['Pending Payment', 'Pending', 'Confirmed']) && !$is_cancellation_expired;
 
+        // Authoritative guest refund summary, eligibility, financial totals, and timeline
+        $refund_summary = sf_refund_get_booking_portal_summary($conn, $policy_subject);
+
         // Payment Expiry Countdown (30 minute hold window from created_at)
-        $is_pending_payment = in_array($bk_status, ['Pending Payment', 'Pending']);
+        $is_pending_payment = !$awaitingVerification && in_array($bk_status, ['Pending Payment', 'Pending']);
         $created_timestamp  = !empty($booking['created_at']) ? strtotime($booking['created_at']) : time();
         $discount_hold_timestamp = $discountBooking && !empty($discountBooking['hold_until'])
             ? strtotime($discountBooking['hold_until'])
@@ -166,11 +164,15 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
 
     $csrf_token = get_csrf_token();
 
+    $stayHours = sf_guest_stay_hours($conn);
     return compact(
+        'stayHours',
         'guest_data',
         'booking',
         'discountBooking',
         'verifiedPaid',
+        'awaitingVerification',
+        'fullPayment',
         'payment',
         'nights',
         'original_amount',
@@ -189,6 +191,7 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
         'checkin_url',
         'cancel_url',
         'qr_data_uri',
+        'balanceDeadline',
         'cancel_policy',
         'cancellation_deadline_hours',
         'deadline_formatted',
@@ -202,6 +205,7 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
         'seconds_remaining',
         'hold_window_seconds',
         'is_payment_expired',
+        'refund_summary',
         'csrf_token'
     );
 }

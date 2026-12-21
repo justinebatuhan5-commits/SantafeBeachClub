@@ -69,6 +69,118 @@ if (!function_exists('sf_analytics_table_exists')) {
     }
 }
 
+if (!function_exists('sf_analytics_refund_totals')) {
+    /**
+     * Compute accurate completed refund totals (handling partial refunds and excluding unpaid/failed/rejected)
+     * plus separate approved-but-unpaid refund liability, without double-deducting.
+     *
+     * @return array{completed_count:int, refunded_amount:float, refund_fees:float, approved_unpaid_count:int, approved_unpaid_amount:float}
+     */
+    function sf_analytics_refund_totals(mysqli $conn, ?string $startTs = null, ?string $endExclTs = null): array
+    {
+        $hasItems = sf_analytics_table_exists($conn, 'refund_request_items');
+        $hasOutstanding = sf_analytics_column_exists($conn, 'refund_requests', 'outstanding_amount');
+        $filtered = ($startTs !== null && $endExclTs !== null);
+
+        $refundedAmount = 0.0;
+        $completedCount = 0;
+        $refundFees = 0.0;
+
+        if ($hasItems) {
+            if ($filtered) {
+                $stmt = $conn->prepare("
+                    SELECT COUNT(DISTINCT ri.refund_request_id) AS cnt, COALESCE(SUM(ri.refunded_amount), 0) AS amt
+                    FROM refund_request_items ri
+                    WHERE ri.status = 'completed'
+                      AND COALESCE(ri.completed_at, ri.updated_at, ri.created_at) >= ?
+                      AND COALESCE(ri.completed_at, ri.updated_at, ri.created_at) < ?
+                ");
+                $stmt->bind_param('ss', $startTs, $endExclTs);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc() ?: [];
+                $stmt->close();
+
+                $leg = $conn->prepare("
+                    SELECT COUNT(*) AS cnt, COALESCE(SUM(r.net_refund), 0) AS amt, COALESCE(SUM(r.refund_fee), 0) AS fees
+                    FROM refund_requests r
+                    WHERE r.status = 'completed'
+                      AND NOT EXISTS (SELECT 1 FROM refund_request_items ri WHERE ri.refund_request_id = r.id)
+                      AND COALESCE(r.completed_at, r.approved_at, r.requested_at) >= ?
+                      AND COALESCE(r.completed_at, r.approved_at, r.requested_at) < ?
+                ");
+                $leg->bind_param('ss', $startTs, $endExclTs);
+                $leg->execute();
+                $lrow = $leg->get_result()->fetch_assoc() ?: [];
+                $leg->close();
+
+                $feeStmt = $conn->prepare("
+                    SELECT COALESCE(SUM(refund_fee), 0) AS fees
+                    FROM refund_requests
+                    WHERE status IN ('completed', 'partially_refunded')
+                      AND COALESCE(completed_at, updated_at, requested_at) >= ?
+                      AND COALESCE(completed_at, updated_at, requested_at) < ?
+                ");
+                $feeStmt->bind_param('ss', $startTs, $endExclTs);
+                $feeStmt->execute();
+                $frow = $feeStmt->get_result()->fetch_assoc() ?: [];
+                $feeStmt->close();
+            } else {
+                $row = $conn->query("SELECT COUNT(DISTINCT refund_request_id) AS cnt, COALESCE(SUM(refunded_amount), 0) AS amt FROM refund_request_items WHERE status = 'completed'")->fetch_assoc() ?: [];
+                $lrow = $conn->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(r.net_refund), 0) AS amt, COALESCE(SUM(r.refund_fee), 0) AS fees FROM refund_requests r WHERE r.status = 'completed' AND NOT EXISTS (SELECT 1 FROM refund_request_items ri WHERE ri.refund_request_id = r.id)")->fetch_assoc() ?: [];
+                $frow = $conn->query("SELECT COALESCE(SUM(refund_fee), 0) AS fees FROM refund_requests WHERE status IN ('completed', 'partially_refunded')")->fetch_assoc() ?: [];
+            }
+            $completedCount = (int)($row['cnt'] ?? 0) + (int)($lrow['cnt'] ?? 0);
+            $refundedAmount = round((float)($row['amt'] ?? 0) + (float)($lrow['amt'] ?? 0), 2);
+            $refundFees = round((float)($frow['fees'] ?? ($lrow['fees'] ?? 0)), 2);
+        } else {
+            if ($filtered) {
+                $stmt = $conn->prepare("
+                    SELECT COUNT(*) AS cnt, COALESCE(SUM(net_refund), 0) AS amt, COALESCE(SUM(refund_fee), 0) AS fees
+                    FROM refund_requests
+                    WHERE status = 'completed'
+                      AND COALESCE(completed_at, approved_at, requested_at) >= ?
+                      AND COALESCE(completed_at, approved_at, requested_at) < ?
+                ");
+                $stmt->bind_param('ss', $startTs, $endExclTs);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc() ?: [];
+                $stmt->close();
+            } else {
+                $row = $conn->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(net_refund), 0) AS amt, COALESCE(SUM(refund_fee), 0) AS fees FROM refund_requests WHERE status = 'completed'")->fetch_assoc() ?: [];
+            }
+            $completedCount = (int)($row['cnt'] ?? 0);
+            $refundedAmount = round((float)($row['amt'] ?? 0), 2);
+            $refundFees = round((float)($row['fees'] ?? 0), 2);
+        }
+
+        // Approved but unpaid refunds kept strictly separate from completed refund deductions.
+        $unpaidExpr = $hasOutstanding ? 'COALESCE(SUM(outstanding_amount), 0)' : 'COALESCE(SUM(net_refund), 0)';
+        if ($filtered) {
+            $ustmt = $conn->prepare("
+                SELECT COUNT(*) AS cnt, {$unpaidExpr} AS amt
+                FROM refund_requests
+                WHERE status IN ('approved', 'awaiting_guest_details', 'details_submitted', 'processing', 'partially_refunded')
+                  AND COALESCE(approved_at, requested_at) >= ?
+                  AND COALESCE(approved_at, requested_at) < ?
+            ");
+            $ustmt->bind_param('ss', $startTs, $endExclTs);
+            $ustmt->execute();
+            $urow = $ustmt->get_result()->fetch_assoc() ?: [];
+            $ustmt->close();
+        } else {
+            $urow = $conn->query("SELECT COUNT(*) AS cnt, {$unpaidExpr} AS amt FROM refund_requests WHERE status IN ('approved', 'awaiting_guest_details', 'details_submitted', 'processing', 'partially_refunded')")->fetch_assoc() ?: [];
+        }
+
+        return [
+            'completed_count'        => $completedCount,
+            'refunded_amount'        => $refundedAmount,
+            'refund_fees'            => $refundFees,
+            'approved_unpaid_count'  => (int)($urow['cnt'] ?? 0),
+            'approved_unpaid_amount' => round((float)($urow['amt'] ?? 0), 2),
+        ];
+    }
+}
+
 if (!function_exists('sf_analytics_allocate_percentages')) {
     /**
      * Allocate part-of-whole percentages using Largest Remainder so displayed shares sum to exactly 100%.
@@ -542,8 +654,7 @@ switch ($action) {
             return (float)($row[0] ?? 0);
         };
 
-        $revenueSql  = "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'verified' AND paid_at >= ? AND paid_at < ?";
-        $refundSql   = "SELECT COALESCE(SUM(net_refund), 0) FROM refund_requests WHERE status IN ('approved', 'completed') AND COALESCE(completed_at, approved_at, requested_at) >= ? AND COALESCE(completed_at, approved_at, requested_at) < ?";
+        $revenueSql  = "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status IN ('verified', 'refunded') AND paid_at >= ? AND paid_at < ?";
         $bookingSql  = "SELECT COUNT(*) FROM bookings WHERE created_at >= ? AND created_at < ?";
         $guestSql    = "SELECT COALESCE(SUM(guests_count), 0) FROM bookings WHERE status != 'Cancelled' AND created_at >= ? AND created_at < ?";
         $occupancySql = "SELECT COALESCE(SUM(GREATEST(0, DATEDIFF(LEAST(check_out, ?), GREATEST(check_in, ?)))), 0) FROM bookings WHERE status != 'Cancelled' AND check_in < ? AND check_out > ?";
@@ -567,21 +678,7 @@ switch ($action) {
 
         if ($dateRange['is_filtered']) {
             $gross_revenue = $periodValue($conn, $revenueSql, $dateRange['start_ts'], $dateRange['end_exclusive_ts']);
-
-            $refStmt = $conn->prepare("
-                SELECT
-                    COUNT(*) AS refund_count,
-                    COALESCE(SUM(net_refund), 0) AS refunded_amount,
-                    COALESCE(SUM(refund_fee), 0) AS refund_fees
-                FROM refund_requests
-                WHERE status IN ('approved', 'completed')
-                  AND COALESCE(completed_at, approved_at, requested_at) >= ?
-                  AND COALESCE(completed_at, approved_at, requested_at) < ?
-            ");
-            $refStmt->bind_param('ss', $dateRange['start_ts'], $dateRange['end_exclusive_ts']);
-            $refStmt->execute();
-            $refRow = $refStmt->get_result()->fetch_assoc() ?: [];
-            $refStmt->close();
+            $refTotals = sf_analytics_refund_totals($conn, $dateRange['start_ts'], $dateRange['end_exclusive_ts']);
 
             $accStmt = $conn->prepare("
                 SELECT
@@ -620,18 +717,9 @@ switch ($action) {
             $soldNights = $roomNights($conn, $dateRange['start_date'], date('Y-m-d', strtotime($dateRange['end_date'] . ' +1 day')));
             $occupancy_rate = ($total_rooms > 0) ? min(100.0, round(($soldNights / $periodCapacity) * 100, 1)) : 0.0;
         } else {
-            $rev_res = $conn->query("SELECT COALESCE(SUM(amount), 0) AS total_revenue FROM payments WHERE status = 'verified'");
+            $rev_res = $conn->query("SELECT COALESCE(SUM(amount), 0) AS total_revenue FROM payments WHERE status IN ('verified', 'refunded')");
             $gross_revenue = (float)($rev_res ? $rev_res->fetch_assoc()['total_revenue'] : 0);
-
-            $ref_res = $conn->query("
-                SELECT
-                    COUNT(*) AS refund_count,
-                    COALESCE(SUM(net_refund), 0) AS refunded_amount,
-                    COALESCE(SUM(refund_fee), 0) AS refund_fees
-                FROM refund_requests
-                WHERE status IN ('approved', 'completed')
-            ");
-            $refRow = $ref_res ? ($ref_res->fetch_assoc() ?: []) : [];
+            $refTotals = sf_analytics_refund_totals($conn);
 
             $acc_res = $conn->query("
                 SELECT
@@ -658,9 +746,11 @@ switch ($action) {
             $occupancy_rate = ($total_rooms > 0) ? round(($occupied_rooms / $total_rooms) * 100, 1) : 0.0;
         }
 
-        $refund_count    = (int)($refRow['refund_count'] ?? 0);
-        $refunded_amount = round((float)($refRow['refunded_amount'] ?? 0), 2);
-        $refund_fees     = round((float)($refRow['refund_fees'] ?? 0), 2);
+        $refund_count    = (int)$refTotals['completed_count'];
+        $refunded_amount = round((float)$refTotals['refunded_amount'], 2);
+        $refund_fees     = round((float)$refTotals['refund_fees'], 2);
+        $approved_unpaid_refunds_count  = (int)$refTotals['approved_unpaid_count'];
+        $approved_unpaid_refunds_amount = round((float)$refTotals['approved_unpaid_amount'], 2);
         $gross_revenue   = round($gross_revenue, 2);
         $net_revenue     = round(max(0.0, $gross_revenue - $refunded_amount), 2);
         $earned_revenue  = round((float)($accRow['earned_revenue'] ?? 0), 2);
@@ -708,8 +798,8 @@ switch ($action) {
 
         $current_revenue  = $periodValue($conn, $revenueSql, $current_start, $current_end);
         $previous_revenue = $periodValue($conn, $revenueSql, $previous_start, $previous_end);
-        $current_refunds  = $periodValue($conn, $refundSql, $current_start, $current_end);
-        $previous_refunds = $periodValue($conn, $refundSql, $previous_start, $previous_end);
+        $current_refunds  = sf_analytics_refund_totals($conn, $current_start, $current_end)['refunded_amount'];
+        $previous_refunds = sf_analytics_refund_totals($conn, $previous_start, $previous_end)['refunded_amount'];
         $current_net_rev  = max(0.0, $current_revenue - $current_refunds);
         $previous_net_rev = max(0.0, $previous_revenue - $previous_refunds);
         $current_bookings = $periodValue($conn, $bookingSql, $current_start, $current_end);
@@ -747,6 +837,8 @@ switch ($action) {
             'refunded_amount'             => $refunded_amount,
             'refund_fees'                 => $refund_fees,
             'refund_count'                => $refund_count,
+            'approved_unpaid_refunds_count'  => $approved_unpaid_refunds_count,
+            'approved_unpaid_refunds_amount' => $approved_unpaid_refunds_amount,
             'net_revenue'                 => $net_revenue,
             'earned_revenue'              => $earned_revenue,
             'deferred_revenue'            => $deferred_revenue,
@@ -778,14 +870,7 @@ switch ($action) {
             ? new DateTimeImmutable(substr($dateRange['end_date'], 0, 7) . '-01')
             : new DateTimeImmutable(date('Y-m-01'));
 
-        $revStmt = $conn->prepare("SELECT COALESCE(SUM(amount), 0) AS v FROM payments WHERE status = 'verified' AND paid_at >= ? AND paid_at < ?");
-        $refStmt = $conn->prepare("
-            SELECT COALESCE(SUM(net_refund), 0) AS r
-            FROM refund_requests
-            WHERE status IN ('approved', 'completed')
-              AND COALESCE(completed_at, approved_at, requested_at) >= ?
-              AND COALESCE(completed_at, approved_at, requested_at) < ?
-        ");
+        $revStmt = $conn->prepare("SELECT COALESCE(SUM(amount), 0) AS v FROM payments WHERE status IN ('verified', 'refunded') AND paid_at >= ? AND paid_at < ?");
         $bkStmt = $conn->prepare("SELECT COUNT(*) AS c FROM bookings WHERE status != 'Cancelled' AND created_at >= ? AND created_at < ?");
 
         for ($i = 5; $i >= 0; $i--) {
@@ -800,9 +885,7 @@ switch ($action) {
             $revStmt->execute();
             $gVal = round((float)($revStmt->get_result()->fetch_assoc()['v'] ?? 0), 2);
 
-            $refStmt->bind_param('ss', $mStartTs, $mEndTs);
-            $refStmt->execute();
-            $rVal = round((float)($refStmt->get_result()->fetch_assoc()['r'] ?? 0), 2);
+            $rVal = sf_analytics_refund_totals($conn, $mStartTs, $mEndTs)['refunded_amount'];
 
             $bkStmt->bind_param('ss', $mStartTs, $mEndTs);
             $bkStmt->execute();
@@ -818,7 +901,6 @@ switch ($action) {
             $bookingsCount[] = $bCnt;
         }
         $revStmt->close();
-        $refStmt->close();
         $bkStmt->close();
 
         echo json_encode([
@@ -871,7 +953,7 @@ switch ($action) {
                 COALESCE(b.status, '') AS booking_status
             FROM payments p
             LEFT JOIN bookings b ON b.id = p.booking_id
-            WHERE p.status = 'verified' AND p.paid_at >= ? AND p.paid_at < ?
+            WHERE p.status IN ('verified', 'refunded') AND p.paid_at >= ? AND p.paid_at < ?
             ORDER BY p.paid_at DESC, p.id DESC
         ");
         $transactions = [];
@@ -915,34 +997,21 @@ switch ($action) {
             $stmt->close();
         }
 
-        $refStmt = $conn->prepare("
-            SELECT COALESCE(SUM(net_refund), 0) AS r_amt, COUNT(*) AS r_cnt
-            FROM refund_requests
-            WHERE status IN ('approved', 'completed')
-              AND COALESCE(completed_at, approved_at, requested_at) >= ?
-              AND COALESCE(completed_at, approved_at, requested_at) < ?
-        ");
-        $refundedAmount = 0.0;
-        $refundCount = 0;
-        if ($refStmt) {
-            $refStmt->bind_param('ss', $mStartTs, $mEndTs);
-            $refStmt->execute();
-            $rRow = $refStmt->get_result()->fetch_assoc() ?: [];
-            $refundedAmount = round((float)($rRow['r_amt'] ?? 0), 2);
-            $refundCount    = (int)($rRow['r_cnt'] ?? 0);
-            $refStmt->close();
-        }
+        $mRefTotals = sf_analytics_refund_totals($conn, $mStartTs, $mEndTs);
+        $refundedAmount = $mRefTotals['refunded_amount'];
+        $refundCount    = $mRefTotals['completed_count'];
 
         echo json_encode([
-            'month'             => $targetMonth,
-            'month_display'     => $parsedMonth->format('F Y'),
-            'total_amount'      => round($grossAmount, 2),
-            'gross_amount'      => round($grossAmount, 2),
-            'refunded_amount'   => $refundedAmount,
-            'net_amount'        => round(max(0.0, $grossAmount - $refundedAmount), 2),
-            'transaction_count' => count($transactions),
-            'refund_count'      => $refundCount,
-            'transactions'      => $transactions,
+            'month'                          => $targetMonth,
+            'month_display'                  => $parsedMonth->format('F Y'),
+            'total_amount'                   => round($grossAmount, 2),
+            'gross_amount'                   => round($grossAmount, 2),
+            'refunded_amount'                => $refundedAmount,
+            'approved_unpaid_refunds_amount' => $mRefTotals['approved_unpaid_amount'],
+            'net_amount'                     => round(max(0.0, $grossAmount - $refundedAmount), 2),
+            'transaction_count'              => count($transactions),
+            'refund_count'                   => $refundCount,
+            'transactions'                   => $transactions,
         ]);
         break;
 

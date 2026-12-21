@@ -12,6 +12,7 @@
     }
 
     let currentRefundId = null;
+    let currentRefundItemId = null;
     const refundCsrfToken = pageData.csrfToken || '';
     const noshowHandoff = pageData.noshowHandoff || null;
     let manualRefundRecipient = { accountName: '', mobile: '', revealed: false };
@@ -159,8 +160,9 @@
         }
     }
 
-    function processPayMongoRefund(refundId) {
+    function processPayMongoRefund(refundId, itemId = null) {
         currentRefundId = refundId;
+        currentRefundItemId = itemId || null;
         const input = document.getElementById('paymongoRefundId');
         input.value = '';
         document.getElementById('paymongoRefundError').classList.remove('show');
@@ -225,6 +227,7 @@
         document.getElementById('paymongoRefundModal').classList.remove('show');
         document.getElementById('paymongoRefundError').classList.remove('show');
         currentRefundId = null;
+        currentRefundItemId = null;
     }
 
     async function submitPayMongoRefund() {
@@ -237,12 +240,22 @@
             return;
         }
         error.classList.remove('show');
+        if (!await SiteDialog.confirm(`Verify PayMongo refund ${providerRefundId} against PayMongo and update this refund record?`, { title: 'Verify PayMongo refund?', confirmText: 'Verify & Record' })) return;
         const btn = document.getElementById('verifyPayMongoRefundBtn');
-        await runRefundAction('process_paymongo', currentRefundId, btn, 'Verifying...', 'PayMongo refund verified.', { paymongo_refund_id: providerRefundId });
+        const extra = { paymongo_refund_id: providerRefundId };
+        if (currentRefundItemId) extra.item_id = String(currentRefundItemId);
+        await runRefundAction('process_paymongo', currentRefundId, btn, 'Verifying...', 'PayMongo refund verified.', extra);
     }
 
-    async function syncPayMongoRefund(refundId, btn) {
-        await runRefundAction('sync_paymongo', refundId, btn, 'Verifying...', 'PayMongo refund status verified.');
+    async function syncPayMongoRefund(refundId, btn, itemId = null) {
+        if (!await SiteDialog.confirm('Query PayMongo to verify the latest status of this refund transaction?', { title: 'Verify PayMongo status?', confirmText: 'Verify status' })) return;
+        const extra = itemId ? { item_id: String(itemId) } : {};
+        await runRefundAction('sync_paymongo', refundId, btn, 'Verifying...', 'PayMongo refund status verified.', extra);
+    }
+
+    async function retryPayMongoItem(refundId, itemId, btn) {
+        if (!await SiteDialog.confirm('Re-verify the previous failed PayMongo transaction first? If confirmed failed, this payment item will be unlocked so you can record a new PayMongo refund ID without refunding succeeded items twice.', { title: 'Verify & unlock retry?', confirmText: 'Verify & Unlock' })) return;
+        await runRefundAction('retry_paymongo', refundId, btn, 'Checking...', 'Previous failure verified.', { item_id: String(itemId) });
     }
 
     async function sendManualRefundLink(refundId, btn, paymongoFallback = false) {
@@ -378,25 +391,38 @@
                     const refundSystem = r.approved_refund_method === 'manual_gcash'
                         ? 'Manual GCash Transfer'
                         : (r.paymongo_refund_id ? 'PayMongo Refund' : (/^PayMongo/i.test(r.payment_method || '') ? 'PayMongo / Original Source' : 'Original Payment Source'));
+                    const itemsHtml = Array.isArray(r.items) && r.items.length > 0
+                        ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><strong style="font-size:12px;text-transform:uppercase;color:var(--text-muted);">Payment Refund Items</strong><ul style="margin:6px 0 0;padding-left:16px;font-size:12.5px;">${r.items.map(it => `<li>Payment #${Security.escapeHTML(it.payment_id)} (${Security.escapeHTML(it.payment_method || '')}) — ${fmtAmt(it.refund_amount)} [${Security.escapeHTML(it.status)}]${it.provider_refund_id ? ' · <code>' + Security.escapeHTML(it.provider_refund_id) + '</code>' : ''}${it.failure_reason ? ' · <span style="color:#991b1b;">' + Security.escapeHTML(it.failure_reason) + '</span>' : ''}</li>`).join('')}</ul></div>`
+                        : '';
+                    const historyHtml = Array.isArray(r.history) && r.history.length > 0
+                        ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><strong style="font-size:12px;text-transform:uppercase;color:var(--text-muted);">Activity &amp; Status History</strong><ul style="margin:6px 0 0;padding-left:16px;font-size:12px;color:var(--text-muted);">${r.history.slice(0, 8).map(h => `<li><strong>${Security.escapeHTML(h.to_status)}</strong> by ${Security.escapeHTML(h.actor)} (${Security.escapeHTML(h.created_at)})${h.note ? ' — ' + Security.escapeHTML(h.note) : ''}</li>`).join('')}</ul></div>`
+                        : '';
                     document.getElementById('detailsContent').innerHTML = `
                         <table style="width:100%; border-collapse:collapse; font-size:13px;">
-                            <tr><td style="padding:7px 0; color:var(--text-muted); width:140px;">Request ID</td><td style="font-weight:600;">#${Security.escapeHTML(r.id)}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted); width:145px;">Request ID</td><td style="font-weight:600;">#${Security.escapeHTML(r.id)}</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Booking Ref</td><td style="font-weight:600;">REF-${Security.escapeHTML(String(r.booking_id).padStart(3, '0'))}</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Guest</td><td>${Security.escapeHTML(r.guest_name)} (${Security.escapeHTML(r.guest_email)})</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Accommodation</td><td>${Security.escapeHTML(r.accommodation_name)}</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Check-in</td><td>${Security.escapeHTML(r.check_in)}</td></tr>
-                            <tr><td style="padding:7px 0; color:var(--text-muted);">Refund Amount</td><td style="font-weight:700; color:var(--primary);">${fmtAmt(r.net_refund)}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted);">Cancellation Date</td><td>${Security.escapeHTML(r.cancelled_at || 'Not cancelled')}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted);">Policy Applied</td><td>${Security.escapeHTML(r.policy_name || 'Standard policy')}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted);">Total Paid</td><td>${fmtAmt(r.total_paid_amount || r.original_amount)}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted);">Eligible Refund</td><td style="font-weight:700; color:var(--primary);">${fmtAmt(r.net_refund)}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted);">Refunded So Far</td><td style="color:#047857;font-weight:600;">${fmtAmt(r.refunded_amount)}</td></tr>
+                            <tr><td style="padding:7px 0; color:var(--text-muted);">Remaining Refund</td><td>${fmtAmt(r.outstanding_amount)}</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Cancellation Fee</td><td>${fmtAmt(r.refund_fee)}</td></tr>
-                            <tr><td style="padding:7px 0; color:var(--text-muted);">Original Paid</td><td>${fmtAmt(r.original_amount)}</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Original Payment</td><td>${Security.escapeHTML(r.payment_method || '—')}</td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Refund System Used</td><td><strong>${Security.escapeHTML(refundSystem)}</strong></td></tr>
-                            ${r.approved_refund_method === 'manual_gcash' ? `<tr><td style="padding:7px 0; color:var(--text-muted);">GCash Reference</td><td><strong>${Security.escapeHTML(r.transfer_reference || '—')}</strong></td></tr><tr><td style="padding:7px 0; color:var(--text-muted);">Guest Confirmation</td><td><strong style="color:${r.guest_confirmed_at ? '#047857' : '#92400e'}">${r.guest_confirmed_at ? 'Confirmed received on ' + Security.escapeHTML(r.guest_confirmed_at) : 'Awaiting guest confirmation'}</strong></td></tr>` : ''}
+                            ${r.approved_refund_method === 'manual_gcash' ? `<tr><td style="padding:7px 0; color:var(--text-muted);">GCash Account</td><td>${Security.escapeHTML(r.gcash_account_name || '—')} (${Security.escapeHTML(r.gcash_mobile_masked || '—')})</td></tr><tr><td style="padding:7px 0; color:var(--text-muted);">GCash Reference</td><td><strong>${Security.escapeHTML(r.transfer_reference || '—')}</strong></td></tr><tr><td style="padding:7px 0; color:var(--text-muted);">Guest Confirmation</td><td><strong style="color:${r.guest_confirmed_at ? '#047857' : '#92400e'}">${r.guest_confirmed_at ? 'Confirmed received on ' + Security.escapeHTML(r.guest_confirmed_at) : 'Awaiting guest confirmation'}</strong></td></tr>` : ''}
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Status</td><td><strong style="text-transform:uppercase;">${Security.escapeHTML(r.status)}</strong></td></tr>
                             <tr><td style="padding:7px 0; color:var(--text-muted);">Requested</td><td>${Security.escapeHTML(r.requested_at)}</td></tr>
                             ${r.approved_by ? `<tr><td style="padding:7px 0; color:var(--text-muted);">Reviewed By</td><td>${Security.escapeHTML(r.approved_by)} on ${Security.escapeHTML(r.approved_at)}</td></tr>` : ''}
                             ${r.rejection_reason ? `<tr><td style="padding:7px 0; color:var(--text-muted);">Reject Reason</td><td style="color:#991b1b;">${Security.escapeHTML(r.rejection_reason)}</td></tr>` : ''}
+                            ${r.failure_reason ? `<tr><td style="padding:7px 0; color:var(--text-muted);">Failure Detail</td><td style="color:#991b1b;">${Security.escapeHTML(r.failure_reason)}</td></tr>` : ''}
                             <tr><td style="padding:7px 0; color:var(--text-muted);" colspan="2"><strong>Guest Reason:</strong><br><span style="color:var(--text-main); line-height:1.5;">${Security.escapeHTML(r.reason || '—')}</span></td></tr>
                         </table>
+                        ${itemsHtml}
+                        ${historyHtml}
                     `;
                     document.getElementById('detailsModal').classList.add('show');
                 } else {
@@ -455,13 +481,15 @@
         } else if (action === 'send-refund-link') {
             sendRefundLinkEmail();
         } else if (action === 'process-paymongo') {
-            processPayMongoRefund(Number(el.dataset.id));
+            processPayMongoRefund(Number(el.dataset.id), el.dataset.itemId ? Number(el.dataset.itemId) : null);
         } else if (action === 'close-paymongo-modal') {
             closePayMongoRefundModal();
         } else if (action === 'submit-paymongo-refund') {
             submitPayMongoRefund();
         } else if (action === 'sync-paymongo') {
-            syncPayMongoRefund(Number(el.dataset.id), el);
+            syncPayMongoRefund(Number(el.dataset.id), el, el.dataset.itemId ? Number(el.dataset.itemId) : null);
+        } else if (action === 'retry-paymongo') {
+            retryPayMongoItem(Number(el.dataset.id), Number(el.dataset.itemId || 0), el);
         } else if (action === 'send-manual-link') {
             sendManualRefundLink(Number(el.dataset.id), el, el.dataset.fallback === '1');
         } else if (action === 'reset-verification') {

@@ -42,6 +42,20 @@ function sf_get_property_timezone_setting(mysqli $conn): string
     return sf_normalize_timezone_identifier($row['setting_value'] ?? null);
 }
 
+/** Use the same property hours in guest summaries, vouchers and emails. */
+function sf_guest_stay_hours(mysqli $db): array
+{
+    $times = ['checkin_time' => '14:00', 'checkout_time' => '12:00'];
+    $rows = $db->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('checkin_time','checkout_time')");
+    while ($row = $rows->fetch_assoc()) {
+        $value = trim((string)$row['setting_value']);
+        if (preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $value)) {
+            $times[$row['setting_key']] = $value;
+        }
+    }
+    return array_map(static fn($time) => DateTimeImmutable::createFromFormat('!H:i', $time)->format('g:i A'), $times);
+}
+
 function sf_get_current_business_datetime(mysqli $conn): DateTimeImmutable
 {
     $timezone = new DateTimeZone(sf_get_property_timezone_setting($conn));
@@ -50,17 +64,36 @@ function sf_get_current_business_datetime(mysqli $conn): DateTimeImmutable
 
 /**
  * Calculates dynamic cancellation policy & deadline based on length of stay (nights booked).
+ * Uses Philippine time (Asia/Manila) consistently so deadlines never drift across server timezones.
  *
  * Rules:
  *   - 1 to 3 nights: 48 hours (2 days) before arrival (14:00)
  *   - 4 to 6 nights: 5 days (120 hours) before arrival (14:00)
  *   - 7+ nights:     7 days (168 hours) before arrival (14:00)
+ *
+ * @param string      $check_in       Check-in date (YYYY-MM-DD)
+ * @param string      $check_out      Check-out date (YYYY-MM-DD)
+ * @param string|null $reference_time Optional timestamp to evaluate against (e.g. booking cancelled_at). Defaults to now in Asia/Manila.
+ * @param string      $timezone       IANA timezone identifier (defaults to Asia/Manila).
  */
-function sf_get_cancellation_policy(string $check_in, string $check_out): array
-{
-    $cin = strtotime($check_in);
-    $cout = strtotime($check_out);
-    $nights = max(1, (int)round(($cout - $cin) / 86400));
+function sf_get_cancellation_policy(
+    string $check_in,
+    string $check_out,
+    ?string $reference_time = null,
+    string $timezone = SF_DEFAULT_PROPERTY_TIMEZONE
+): array {
+    $tz = new DateTimeZone(sf_normalize_timezone_identifier($timezone));
+
+    $cinDate = DateTimeImmutable::createFromFormat('!Y-m-d', substr(trim($check_in), 0, 10), $tz);
+    $coutDate = DateTimeImmutable::createFromFormat('!Y-m-d', substr(trim($check_out), 0, 10), $tz);
+    if (!$cinDate) {
+        $cinDate = new DateTimeImmutable($check_in ?: 'today', $tz);
+    }
+    if (!$coutDate) {
+        $coutDate = $cinDate->modify('+1 day');
+    }
+
+    $nights = max(1, (int)round(($coutDate->getTimestamp() - $cinDate->getTimestamp()) / 86400));
 
     if ($nights >= 7) {
         $deadline_hours = 7 * 24; // 7 days (168h)
@@ -76,17 +109,26 @@ function sf_get_cancellation_policy(string $check_in, string $check_out): array
         $window_label = "48 hours";
     }
 
-    $checkin_time_str = $check_in . ' 14:00:00';
-    $checkin_timestamp = strtotime($checkin_time_str);
-    $deadline_timestamp = $checkin_timestamp - ($deadline_hours * 3600);
-    $now_timestamp = time();
+    $checkin_dt = new DateTimeImmutable($cinDate->format('Y-m-d') . ' 14:00:00', $tz);
+    $deadline_dt = $checkin_dt->modify("-{$deadline_hours} hours");
+    $deadline_timestamp = $deadline_dt->getTimestamp();
 
+    if ($reference_time !== null && trim($reference_time) !== '') {
+        try {
+            $ref_dt = new DateTimeImmutable(trim($reference_time), $tz);
+        } catch (Throwable $e) {
+            $ref_dt = new DateTimeImmutable('now', $tz);
+        }
+    } else {
+        $ref_dt = new DateTimeImmutable('now', $tz);
+    }
+    $now_timestamp = $ref_dt->getTimestamp();
+
+    // Exact boundary: at or after the deadline is expired (0% refund); strictly before is 100%.
     $is_expired = ($now_timestamp >= $deadline_timestamp);
-    // Guests cancelling before the applicable deadline receive the paid
-    // amount back. After the deadline, the booking is non-refundable.
     $refund_percentage = $is_expired ? 0 : 100;
-    $hours_left = max(0, round(($deadline_timestamp - $now_timestamp) / 3600));
-    $days_left = ceil($hours_left / 24);
+    $hours_left = max(0, (int)round(($deadline_timestamp - $now_timestamp) / 3600));
+    $days_left = (int)ceil($hours_left / 24);
 
     return [
         'nights'             => $nights,
@@ -94,7 +136,10 @@ function sf_get_cancellation_policy(string $check_in, string $check_out): array
         'policy_name'        => $policy_name,
         'window_label'       => $window_label,
         'deadline_timestamp' => $deadline_timestamp,
-        'deadline_formatted' => date('M j, Y \a\t g:i A', $deadline_timestamp),
+        'deadline_datetime'  => $deadline_dt->format('Y-m-d H:i:s'),
+        'deadline_formatted' => $deadline_dt->format('M j, Y \a\t g:i A'),
+        'evaluated_at'       => $ref_dt->format('Y-m-d H:i:s'),
+        'timezone'           => $tz->getName(),
         'is_expired'         => $is_expired,
         'refund_percentage'  => $refund_percentage,
         'hours_left'         => $hours_left,
