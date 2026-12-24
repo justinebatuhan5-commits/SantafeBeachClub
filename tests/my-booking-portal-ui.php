@@ -134,7 +134,7 @@ check_portal_ui(
         && str_contains($renderedPending, '>20:45<')
         && str_contains($renderedPending, 'Manage Discount &amp; Payment')
         && str_contains($renderedPending, 'Paid in Full')
-        && str_contains($renderedPending, 'js-cancel-booking-btn'),
+        && str_contains($renderedPending, 'Review cancellation'),
     'Pending payment timer renders initial MM:SS clock, discount button, paid-in-full strip, and active cancel button'
 );
 
@@ -152,9 +152,9 @@ check_portal_ui(
 check_portal_ui(
     str_contains($jsSource, 'initPaymentTimer')
         && str_contains($jsSource, 'initPortalActionConfirmations')
-        && str_contains($jsSource, '.js-cancel-booking-btn')
+        && !str_contains($jsSource, '.js-cancel-booking-btn')
         && str_contains($jsSource, '.js-cancel-locked-btn'),
-    'my-booking.js powers live payment timer countdown and delegated cancellation confirmation modals'
+    'my-booking.js powers live payment timer countdown and the locked cancellation dialog'
 );
 check_portal_ui(
     str_contains($cssSource, '.booking-account-page .grecaptcha-badge')

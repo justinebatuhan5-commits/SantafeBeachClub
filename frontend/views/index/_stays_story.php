@@ -2,13 +2,24 @@
         <section class="home-shell home-stays" id="stays" aria-labelledby="stays-heading">
             <div class="home-section-header">
                 <div>
-                    <span class="home-eyebrow">Signature Stays</span>
                     <h2 class="home-section-heading" id="stays-heading">Choose Your Escape</h2>
-                    <p class="home-section-lead">From calm garden retreats to two-level seafront duplexes and beach villas crafted for restorative island stays.</p>
+                    <p class="home-section-lead">Explore our garden rooms, seaside duplexes and beach villas.</p>
                 </div>
-                <a href="rooms#room-choice" class="home-btn-outline">View All Room Details <span aria-hidden="true">&rarr;</span></a>
+                <a href="rooms#room-choice" class="home-stays-all">View all rooms <span aria-hidden="true">&rarr;</span></a>
             </div>
 
+            <?php
+            $stay_icons = [
+                'leaf' => 'M20 3C16 7 4 3 4 13a7 7 0 0 0 7 7c10 0 10-12 9-17ZM3 22l12-12',
+                'snow' => 'M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 10l4-1-1-4M18 19l-1-4 4-1M3 17 21 7M3 14l4 1-1 4M18 5l-1 4 4 1',
+                'wifi' => 'M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.1',
+                'waves' => 'M7 10a5 5 0 0 1 10 0M2 14q2.5-3 5 0t5 0 5 0 5 0M2 19q2.5-3 5 0t5 0 5 0 5 0',
+                'terrace' => 'M5 12V9a7 7 0 0 1 14 0v3M2 12h20M3 21h18M4 12v9M8 12v9M12 12v9M16 12v9M20 12v9',
+                'cup' => 'M3 8h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h2a3 3 0 0 1 0 6h-2M6 3v2m4-2v2m4-2v2',
+                'book' => 'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+                'bed' => 'M2 19V6m0 10h20v3M2 13h7V9H2m7 4h13v-2a3 3 0 0 0-3-3H9v5',
+            ];
+            ?>
             <div class="home-stays-grid">
                 <?php foreach ($stays_catalog as $type_key => $stay):
                     $stay_photo = $resolved_stay_photos[$type_key] ?? 'assets/hero-slide-1-hd.png';
@@ -21,32 +32,33 @@
                              src="<?php echo htmlspecialchars($stay_photo, ENT_QUOTES, 'UTF-8'); ?>"
                              alt="<?php echo htmlspecialchars($stay['title'], ENT_QUOTES, 'UTF-8'); ?> at Santa Fe Beach Club"
                              loading="lazy">
-                        <div class="home-stay-badges">
-                            <span class="home-stay-wing"><?php echo htmlspecialchars($stay['wing'], ENT_QUOTES, 'UTF-8'); ?></span>
-                            <?php if (!empty($max_cap)): ?>
-                            <span class="home-stay-capacity">Up to <?php echo (int)$max_cap; ?> <?php echo $max_cap === 1 ? 'Guest' : 'Guests'; ?></span>
-                            <?php endif; ?>
-                        </div>
+                        <?php if (!empty($max_cap)): ?>
+                        <span class="home-stay-capacity">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 7m2 3q4 1 4 5"/></svg>
+                            Up to <?= (int)$max_cap ?> <?= $max_cap === 1 ? 'guest' : 'guests' ?>
+                        </span>
+                        <?php endif; ?>
                     </div>
 
                     <div class="home-stay-body">
-                        <h3><?php echo htmlspecialchars($stay['title'], ENT_QUOTES, 'UTF-8'); ?></h3>
-                        <p><?php echo htmlspecialchars($stay['desc'], ENT_QUOTES, 'UTF-8'); ?></p>
-
-                        <div class="home-stay-tags">
-                            <?php foreach ($stay['tags'] as $tag): ?>
-                            <span class="home-stay-tag"><?php echo htmlspecialchars($tag, ENT_QUOTES, 'UTF-8'); ?></span>
+                        <h3><?= htmlspecialchars($stay['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                        <ul class="home-stay-amenities">
+                            <?php foreach ($stay['amenities'] as $icon => $label): ?>
+                            <li>
+                                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="<?= $stay_icons[$icon] ?>"/></svg>
+                                <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
+                            </li>
                             <?php endforeach; ?>
-                        </div>
-
+                        </ul>
                         <div class="home-stay-footer">
-                            <div>
-                                <?php if (!empty($min_price)): ?>
-                                <span class="home-stay-price-label">Starting Rate</span>
-                                <div class="home-stay-price-val">&#8369;<?php echo number_format($min_price); ?> <span>/ night</span></div>
-                                <?php endif; ?>
+                            <?php if (!empty($min_price)): ?>
+                            <div class="home-stay-rate">
+                                <span>From</span>
+                                <strong>&#8369;<?= number_format($min_price) ?></strong> / night
                             </div>
-                            <a href="<?php echo htmlspecialchars($stay['anchor'], ENT_QUOTES, 'UTF-8'); ?>" class="home-stay-link">View Room <span aria-hidden="true">&rarr;</span></a>
+                            <?php endif; ?>
+                            <a href="<?= htmlspecialchars($stay['anchor'], ENT_QUOTES, 'UTF-8') ?>" class="home-stay-link"
+                               aria-label="View room details for <?= htmlspecialchars($stay['title'], ENT_QUOTES, 'UTF-8') ?>">View room</a>
                         </div>
                     </div>
                 </article>

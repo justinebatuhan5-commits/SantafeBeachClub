@@ -1,7 +1,7 @@
 <?php
 /**
  * Refund Request API - Multi-payment, concurrency-safe refund approval & processing workflow
- * - Submit refund requests (guest token or authenticated staff)
+ * - Submit staff-assisted refund requests (guests use the verified review form)
  * - Retrieve full refund details (payments breakdown, items, history, attempts)
  * - Manager approval / rejection / cancel approval
  * - PayMongo Dashboard refund verification, sync, timeout reconciliation & safe retry
@@ -11,6 +11,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../helpers/api_auth_helper.php';
 require_once __DIR__ . '/../helpers/csrf_helper.php';
+require_once __DIR__ . '/../helpers/guest_auth_helper.php';
 require_once __DIR__ . '/../services/mailer.php';
 require_once __DIR__ . '/../services/paymongo.php';
 require_once __DIR__ . '/../helpers/refund_method_helper.php';
@@ -36,12 +37,6 @@ function refund_staff_authenticated(): bool
 {
     return isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true
         && in_array(($_SESSION['admin_role'] ?? ''), ['admin', 'receptionist'], true);
-}
-
-function refund_request_token(): string
-{
-    $token = trim((string)($_POST['booking_token'] ?? $_GET['booking_token'] ?? ''));
-    return preg_match('/\A[a-f0-9]{32}\z/', $token) ? $token : '';
 }
 
 function require_refund_state_change_request(): void
@@ -83,6 +78,9 @@ function refund_dispatch_paymongo_email(mysqli $conn, int $requestId, array $res
     $status = (string)($result['status'] ?? '');
     $providerRef = (string)($result['refund_id'] ?? '');
     $itemId = (int)($result['item_id'] ?? 0);
+    $itemStatus = $result['item_status'] ?? '';
+    $itemAmount = (float)($result['item_amount'] ?? $booking['net_refund']);
+    $eventSuffix = $itemId . '_' . substr(hash('sha256', $providerRef), 0, 16);
 
     if ($status === 'completed') {
         sf_refund_send_notification_once($conn, $requestId, 'completed', $guestEmail, static fn() => sendRefundCompletedEmail(
@@ -92,7 +90,7 @@ function refund_dispatch_paymongo_email(mysqli $conn, int $requestId, array $res
             (float)($result['refunded_amount'] ?? $booking['net_refund'] ?? 0),
             $providerRef !== '' ? ('PayMongo Refund ' . $providerRef) : 'PayMongo Refund'
         ));
-    } elseif ($status === 'partially_refunded') {
+    } elseif ($status === 'partially_refunded' && $itemStatus === 'completed') {
         sf_refund_send_notification_once($conn, $requestId, 'partial_item_' . $itemId, $guestEmail, static fn() => sendRefundPartialCompletedEmail(
             $guestEmail,
             $guestName,
@@ -101,21 +99,21 @@ function refund_dispatch_paymongo_email(mysqli $conn, int $requestId, array $res
             (float)($result['outstanding_amount'] ?? 0),
             $providerRef
         ));
-    } elseif ($status === 'failed' || !empty($result['reconciliation_required'])) {
-        $eventKey = !empty($result['reconciliation_required']) ? ('timeout_item_' . $itemId) : ('failed_item_' . $itemId);
+    } elseif ($itemStatus === 'failed' || !empty($result['reconciliation_required'])) {
+        $eventKey = (!empty($result['reconciliation_required']) ? 'timeout_item_' : 'failed_item_') . $eventSuffix;
         sf_refund_send_notification_once($conn, $requestId, $eventKey, $guestEmail, static fn() => sendRefundFailedOrDelayedEmail(
             $guestEmail,
             $guestName,
             $bookingRef,
-            (float)($booking['net_refund'] ?? 0),
-            (string)($result['message'] ?? '')
+            $itemAmount,
+            'Our team will check this payment with PayMongo. You do not need to submit another request.'
         ));
-    } elseif ($status === 'processing') {
-        sf_refund_send_notification_once($conn, $requestId, 'processing_item_' . $itemId, $guestEmail, static fn() => sendRefundProcessingEmail(
+    } elseif ($itemStatus === 'processing') {
+        sf_refund_send_notification_once($conn, $requestId, 'processing_item_' . $eventSuffix, $guestEmail, static fn() => sendRefundProcessingEmail(
             $guestEmail,
             $guestName,
             $bookingRef,
-            (float)($booking['net_refund'] ?? 0),
+            $itemAmount,
             $providerRef
         ));
     }
@@ -123,12 +121,13 @@ function refund_dispatch_paymongo_email(mysqli $conn, int $requestId, array $res
 
 try {
     if ($action === 'submit_request') {
-        // Admins/receptionists may select a booking by ID. Guests must present the
-        // random cancellation token and the booking ID is derived strictly from it.
+        // Guests confirm through the session-bound review in Manage Booking.
+        if (!refund_staff_authenticated()) {
+            http_response_code(403);
+            throw new Exception('Please review your booking in Manage Booking before submitting.');
+        }
         $is_admin = refund_admin_authenticated();
-        $is_staff = refund_staff_authenticated();
-        $booking_id = $is_staff ? intval($_POST['booking_id'] ?? 0) : 0;
-        $booking_token = refund_request_token();
+        $booking_id = intval($_POST['booking_id'] ?? 0);
         $reason = trim($_POST['reason'] ?? '');
         $preferred_method = in_array(($_POST['preferred_refund_method'] ?? ''), ['original_source', 'manual_gcash'], true)
             ? $_POST['preferred_refund_method'] : 'original_source';
@@ -138,11 +137,7 @@ try {
         if ($reason === '') {
             throw new Exception('A refund reason is required.');
         }
-        if (!$is_staff && $booking_token === '') {
-            http_response_code(401);
-            throw new Exception('A valid booking refund token is required.');
-        }
-        if ($is_staff && !$booking_id) {
+        if (!$booking_id) {
             throw new Exception('Booking ID is required.');
         }
 
@@ -150,14 +145,10 @@ try {
         $bstmt = $conn->prepare("
             SELECT b.id, b.guest_name, b.guest_email, b.check_in, b.check_out, b.status
             FROM bookings b
-            WHERE " . ($is_staff ? 'b.id = ?' : 'b.cancellation_token = ?') . "
+            WHERE b.id = ?
             LIMIT 1
         ");
-        if ($is_staff) {
-            $bstmt->bind_param('i', $booking_id);
-        } else {
-            $bstmt->bind_param('s', $booking_token);
-        }
+        $bstmt->bind_param('i', $booking_id);
         $bstmt->execute();
         $booking = $bstmt->get_result()->fetch_assoc();
         $bstmt->close();
@@ -166,10 +157,8 @@ try {
             throw new Exception('Booking not found.');
         }
         $booking_id = (int)$booking['id'];
-        $request_type = $is_staff ? ($is_admin ? 'admin' : 'receptionist') : 'guest';
-        $requested_by = $is_staff
-            ? (string)($_SESSION['admin_username'] ?? $_SESSION['receptionist_username'] ?? 'Staff')
-            : (string)$booking['guest_name'];
+        $request_type = $is_admin ? 'admin' : 'receptionist';
+        $requested_by = (string)($_SESSION['admin_username'] ?? $_SESSION['receptionist_username'] ?? 'Staff');
 
         // Verify at least one verified payment exists and method switches are respected.
         $pstmt = $conn->prepare("SELECT id, amount, payment_method FROM payments WHERE booking_id = ? AND status = 'verified' ORDER BY paid_at ASC, id ASC");
@@ -232,14 +221,14 @@ try {
     } elseif ($action === 'get_request') {
         $request_id = intval($_GET['request_id'] ?? 0);
         $is_staff = refund_staff_authenticated();
-        $booking_token = refund_request_token();
+        $guest = $is_staff ? null : (get_guest_booking()['booking'] ?? null);
 
         if (!$request_id) {
             throw new Exception('Request ID is required.');
         }
-        if (!$is_staff && $booking_token === '') {
+        if (!$is_staff && (empty($guest['id']) || empty($guest['cancellation_token']) || empty($guest['guest_email']))) {
             http_response_code(401);
-            throw new Exception('Authentication or a valid booking refund token is required.');
+            throw new Exception('Please verify your reservation in Manage Booking.');
         }
 
         $stmt = $conn->prepare("
@@ -253,13 +242,13 @@ try {
             LEFT JOIN payments p ON r.payment_id = p.id
             LEFT JOIN manual_refund_details d ON d.refund_request_id = r.id
             WHERE r.id = ?
-              " . ($is_staff ? '' : 'AND b.cancellation_token = ?') . "
+              " . ($is_staff ? '' : 'AND b.id = ? AND b.cancellation_token = ? AND b.guest_email = ?') . "
             LIMIT 1
         ");
         if ($is_staff) {
             $stmt->bind_param('i', $request_id);
         } else {
-            $stmt->bind_param('is', $request_id, $booking_token);
+            $stmt->bind_param('iiss', $request_id, $guest['id'], $guest['cancellation_token'], $guest['guest_email']);
         }
         $stmt->execute();
         $request = $stmt->get_result()->fetch_assoc();
@@ -364,7 +353,10 @@ try {
         require_admin_access();
 
         $request_id = intval($_POST['request_id'] ?? 0);
-        $rejection_reason = trim($_POST['rejection_reason'] ?? 'No reason provided');
+        $rejection_reason = trim($_POST['rejection_reason'] ?? '');
+        if ($rejection_reason === '') {
+            throw new Exception('A rejection reason is required.');
+        }
         $approved_by = (string)($_SESSION['admin_username'] ?? 'system');
         if (!$request_id) {
             throw new Exception('Request ID is required.');
@@ -373,7 +365,7 @@ try {
         $refund = sf_refund_reject($conn, $request_id, $rejection_reason, $approved_by);
 
         if (!empty($refund['guest_email'])) {
-            sf_refund_send_notification_once(
+            $decisionMail = sf_refund_send_notification_once(
                 $conn,
                 $request_id,
                 'rejected',
@@ -388,6 +380,7 @@ try {
         }
 
         $response['success'] = true;
+        $response['guest_notified'] = !empty($decisionMail['success']);
         $response['message'] = 'Refund request rejected.';
 
     } elseif ($action === 'cancel_approval') {
@@ -468,7 +461,7 @@ try {
         }
 
         if (!empty($refund['guest_email'])) {
-            sf_refund_send_notification_once(
+            $decisionMail = sf_refund_send_notification_once(
                 $conn,
                 $request_id,
                 'approval_cancelled',
@@ -477,11 +470,13 @@ try {
                     (string)$refund['guest_email'],
                     (string)$refund['guest_name'],
                     'REF-' . str_pad((string)$refund['booking_id'], 3, '0', STR_PAD_LEFT),
-                    $reason
+                    $reason,
+                    true
                 )
             );
         }
         $response['success'] = true;
+        $response['guest_notified'] = !empty($decisionMail['success']);
         $response['message'] = 'Refund approval cancelled. The booking and payment were not changed.';
 
     } elseif ($action === 'send_refund_link') {
@@ -660,6 +655,7 @@ try {
         $response['data'] = [
             'status'                  => $result['status'] ?? 'processing',
             'provider_status'         => $result['provider_status'] ?? null,
+            'item_status'             => $result['item_status'] ?? null,
             'item_id'                 => $result['item_id'] ?? $item_id,
             'reconciliation_required' => !empty($result['reconciliation_required']),
         ];
@@ -682,6 +678,10 @@ try {
             static fn(string $refId): array => PayMongoService::retrieveRefund($refId)
         );
 
+        if (isset($retry['verification'])) {
+            refund_dispatch_paymongo_email($conn, $request_id, $retry['verification']);
+            unset($retry['verification']);
+        }
         $response['success'] = true;
         $response['message'] = (string)$retry['message'];
         $response['data'] = $retry;

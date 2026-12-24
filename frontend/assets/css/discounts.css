@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&display=swap');
 
 :root {
   /* Brand & Accent Palette matching Santa Fe Beach Club Luxury Theme */
@@ -53,7 +53,7 @@ body.discount-page {
   margin: 0;
   background: var(--bg-body);
   color: var(--text-main);
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -107,7 +107,7 @@ body.discount-page {
 }
 
 .discount-header h1 {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'DM Sans', sans-serif;
   font-size: 32px;
   font-weight: 700;
   color: var(--text-main);
@@ -167,7 +167,7 @@ body.discount-page {
 }
 
 .discount-card-title h2 {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'DM Sans', sans-serif;
   font-size: 20px;
   font-weight: 600;
   color: var(--text-main);
@@ -218,7 +218,7 @@ body.discount-page {
 }
 
 .booking-hero-title h2 {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'DM Sans', sans-serif;
   font-size: 24px;
   font-weight: 700;
   color: var(--text-main);
@@ -319,7 +319,7 @@ body.discount-page {
   border: none;
   border-radius: 10px;
   padding: 10px 20px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'DM Sans', sans-serif;
   font-weight: 600;
   font-size: 14px;
   text-decoration: none;
@@ -709,7 +709,7 @@ body.discount-page {
 
 .image-modal-header h3 {
   margin: 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'DM Sans', sans-serif;
   font-size: 18px;
   font-weight: 600;
   color: var(--text-main);

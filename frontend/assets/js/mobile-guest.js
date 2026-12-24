@@ -1,7 +1,6 @@
 // Progressive enhancement: the original forms and room selectors own booking state.
 (() => {
     const phone = matchMedia('screen and (max-width: 767px)');
-    const template = document.getElementById('guest-mobile-template');
 
     function mount() {
         const events = new AbortController();
@@ -20,30 +19,7 @@
             return node;
         }
 
-        const fragment = template.content.cloneNode(true);
-        const dock = fragment.querySelector('.stay-dock');
-        add(document.body, dock);
         document.body.classList.add('guest-phone');
-
-        const menu = add(document.body, fragment.querySelector('#stay-menu'));
-        const more = dock.querySelector('[data-more]');
-        // Selecting a room replaces the dock with the booking bar.
-        const bookingBar = document.getElementById('mobile-book-bar');
-        const triggers = [more];
-        if (bookingBar) triggers.push(add(bookingBar, more.cloneNode(true)));
-        for (const trigger of triggers) {
-            listen(trigger, 'click', () => {
-                menu.showModal();
-                triggers.forEach(el => el.setAttribute('aria-expanded', 'true'));
-            });
-        }
-        listen(menu, 'close', () => triggers.forEach(el => el.setAttribute('aria-expanded', 'false')));
-        listen(menu, 'click', event => {
-            if (event.target.closest('a')) menu.close();
-            if (event.target !== menu) return;
-            const rect = menu.getBoundingClientRect();
-            if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) menu.close();
-        });
 
         // Compact disclosures leave the native date inputs, validation and rates intact.
         function disclose(parent, panel, text, className) {
@@ -79,7 +55,6 @@
         }
 
         return () => {
-            if (menu.open) menu.close();
             events.abort();
             additions.forEach(node => node.remove());
             document.body.classList.remove('guest-phone');

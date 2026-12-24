@@ -61,8 +61,9 @@ function pm_confirm_checkout(mysqli $db, int $bookingId, string $sessionId, arra
         $paid = pm_validate_checkout($checkout, $session);
         $paymentId = (int)$checkout['payment_id'];
         $txn = $paid['id'];
-        $payment = pm_query($db, 'SELECT * FROM payments WHERE id = ? FOR UPDATE', [$paymentId])->get_result()->fetch_assoc();
+        // Lock bookings before payments to match the canonical lock order (rooms -> bookings -> refund_requests -> payments).
         $booking = pm_query($db, 'SELECT status,balance_status FROM bookings WHERE id = ? FOR UPDATE', [$bookingId])->get_result()->fetch_assoc();
+        $payment = pm_query($db, 'SELECT * FROM payments WHERE id = ? FOR UPDATE', [$paymentId])->get_result()->fetch_assoc();
         if (!$payment || !$booking || (int)$payment['booking_id'] !== $bookingId
             || (int)round((float)$payment['amount'] * 100) !== (int)$checkout['amount_centavos']) {
             throw new RuntimeException('Stored payment does not match checkout.');

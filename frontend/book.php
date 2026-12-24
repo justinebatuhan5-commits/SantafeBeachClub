@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../backend/config/db.php';
 require_once __DIR__ . '/../backend/helpers/security_headers.php';
 require_once __DIR__ . '/../backend/helpers/csrf_helper.php';
+require_once __DIR__ . '/../backend/helpers/stay_photos.php';
 require_once __DIR__ . '/../backend/controllers/booking_controller.php';
 
 $bookView = sfbc_handle_book_page($conn);
@@ -26,6 +27,11 @@ extract($bookView, EXTR_SKIP);
 </head>
 <body class="booking-flow-page">
 
+    <?php
+    $headerRoomsUrl = !empty($checkin) && !empty($checkout)
+        ? 'rooms?' . http_build_query(['checkin' => $checkin, 'checkout' => $checkout, 'guests' => (int)($guests ?? 1)]) . '#room-choice'
+        : 'rooms';
+    ?>
     <!-- Header -->
     <header class="main-header">
         <div class="bk-brand-group">
@@ -38,9 +44,18 @@ extract($bookView, EXTR_SKIP);
                 Secure Reservation
             </span>
         </div>
-        <nav class="nav-menu" aria-label="Checkout navigation">
+        <div class="bk-header-actions">
+            <a href="<?php echo htmlspecialchars($headerRoomsUrl, ENT_QUOTES, 'UTF-8'); ?>" class="bk-mobile-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                Rooms
+            </a>
+            <button type="button" class="bk-nav-toggle" aria-expanded="false" aria-controls="bk-checkout-nav" aria-label="Toggle navigation">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+        </div>
+        <nav class="nav-menu" id="bk-checkout-nav" aria-label="Checkout navigation">
             <ul>
-                <li><a href="rooms">Rooms</a></li>
+                <li><a href="<?php echo htmlspecialchars($headerRoomsUrl, ENT_QUOTES, 'UTF-8'); ?>">Rooms</a></li>
                 <li><a href="contact">Contact</a></li>
                 <li><a href="my_booking">Manage Booking</a></li>
             </ul>
@@ -51,38 +66,26 @@ extract($bookView, EXTR_SKIP);
         <?php include __DIR__ . '/views/book/step4_success.php'; ?>
     <?php else: ?>
 
-    <div class="bk-layout">
+    <?php
+    $roomTitle = ucwords(strtolower(explode(' · ', $accommodation_name, 2)[0]));
+    $roomNumber = explode(' · ', $accommodation_name, 2)[1] ?? '';
+    $roomDisplay = htmlspecialchars($roomTitle) . ($roomNumber !== '' ? ' &middot; ' . htmlspecialchars($roomNumber) : '');
+    $roomsUrl = 'rooms?' . http_build_query(['checkin' => $checkin, 'checkout' => $checkout, 'guests' => $guests]) . '#room-choice';
+    ?>
+    <main class="bk-layout">
         <nav class="bk-progress" aria-label="Booking progress">
-            <div class="bk-step <?php echo $step === 1 ? 'bk-step--active' : ($step > 1 ? 'bk-step--done' : ''); ?>">
-                <span class="bk-step-num">
-                    <?php if ($step > 1): ?>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                    <?php else: ?>
-                        1
-                    <?php endif; ?>
-                </span>
-                <span class="bk-step-label">Room &amp; Extras</span>
-            </div>
-            <div class="bk-line" aria-hidden="true"></div>
-            <div class="bk-step <?php echo $step === 2 ? 'bk-step--active' : ($step > 2 ? 'bk-step--done' : ''); ?>">
-                <span class="bk-step-num">
-                    <?php if ($step > 2): ?>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                    <?php else: ?>
-                        2
-                    <?php endif; ?>
-                </span>
-                <span class="bk-step-label">Guest Details</span>
-            </div>
-            <div class="bk-line" aria-hidden="true"></div>
-            <div class="bk-step <?php echo $step === 3 ? 'bk-step--active' : ''; ?>">
-                <span class="bk-step-num">3</span>
-                <span class="bk-step-label">Review &amp; Payment</span>
-            </div>
+            <?php foreach ([1 => 'Your stay', 2 => 'Guest details', 3 => 'Payment'] as $number => $title): ?>
+                <?php if ($number > 1): ?><div class="bk-line" aria-hidden="true"></div><?php endif; ?>
+                <div class="bk-step <?= $step === $number ? 'bk-step--active' : ($step > $number ? 'bk-step--done' : '') ?>"
+                     <?= $step === $number ? 'aria-current="step"' : '' ?>>
+                    <span class="bk-step-num"><?= $step > $number ? '&#10003;' : $number ?></span>
+                    <span class="bk-step-label"><?= $title ?></span>
+                </div>
+            <?php endforeach; ?>
         </nav>
 
         <?php if (!empty($error)): ?>
-            <div class="bk-error-banner">
+            <div class="bk-error-banner" role="alert">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                 <?php echo htmlspecialchars($error); ?>
             </div>
@@ -91,14 +94,14 @@ extract($bookView, EXTR_SKIP);
         <?php if ($step === 2 || $step === 3): ?>
             <a class="stay-review" href="#stay-summary" style="display:none">
                 <span>
-                    <strong><?= htmlspecialchars($accommodation_name, ENT_QUOTES, 'UTF-8') ?></strong>
+                    <strong><?= $roomDisplay ?></strong>
                     <?= htmlspecialchars($checkin_fmt . ' – ' . $checkout_fmt, ENT_QUOTES, 'UTF-8') ?>
                 </span>
                 <span>View total</span>
             </a>
         <?php endif; ?>
         <div class="bk-columns">
-            <div class="bk-main">
+            <div class="bk-main" id="booking-details">
                 <form method="POST" action="book" enctype="multipart/form-data">
                     <?php echo csrf_field(); ?>
                     <?php
@@ -115,7 +118,7 @@ extract($bookView, EXTR_SKIP);
 
             <?php include __DIR__ . '/views/book/_summary_sidebar.php'; ?>
         </div>
-    </div>
+    </main>
 
     <?php endif; ?>
 

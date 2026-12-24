@@ -78,14 +78,6 @@ try {
             throw new RuntimeException('PayMongo card and non-GCash payments must be refunded to their original source.');
         }
 
-        // Prevent overwriting already-submitted guest details during processing.
-        $existingDetails = $conn->prepare('SELECT submitted_at, processed_at FROM manual_refund_details WHERE refund_request_id=? LIMIT 1');
-        $existingDetails->bind_param('i', $requestId); $existingDetails->execute();
-        $detRow = $existingDetails->get_result()->fetch_assoc(); $existingDetails->close();
-        if ($detRow && (!empty($detRow['submitted_at']) || !empty($detRow['processed_at']))) {
-            throw new RuntimeException('Guest GCash details were already submitted and cannot be overwritten while processing.');
-        }
-
         $token = bin2hex(random_bytes(32));
         $hash = hash('sha256', $token);
         $expires = date('Y-m-d H:i:s', time() + 48 * 3600);
@@ -93,12 +85,31 @@ try {
         $conn->begin_transaction();
         try {
             $prevStatus = (string)$refund['status'];
+            // Lock bookings before refund_requests to match the canonical lock order.
+            $bLock = $conn->prepare('SELECT id FROM bookings WHERE id=? FOR UPDATE');
+            $bLock->bind_param('i', $refund['booking_id']);
+            $bLock->execute();
+            $bLock->close();
+            // Resending rotates the token without changing status. Lock and compare
+            // the current request instead of relying on the UPDATE's changed-row count.
+            $lock = $conn->prepare('SELECT status FROM refund_requests WHERE id=? FOR UPDATE');
+            $lock->bind_param('i', $requestId);
+            $lock->execute();
+            if (($lock->get_result()->fetch_assoc()['status'] ?? null) !== $prevStatus) {
+                throw new RuntimeException('Refund status changed before the link could be issued.');
+            }
+            $lock->close();
+            $existingDetails = $conn->prepare('SELECT submitted_at, processed_at FROM manual_refund_details WHERE refund_request_id=? FOR UPDATE');
+            $existingDetails->bind_param('i', $requestId); $existingDetails->execute();
+            $detRow = $existingDetails->get_result()->fetch_assoc(); $existingDetails->close();
+            if ($detRow && (!empty($detRow['submitted_at']) || !empty($detRow['processed_at']))) {
+                throw new RuntimeException('Guest GCash details were already submitted and cannot be overwritten while processing.');
+            }
             $upsert = $conn->prepare("INSERT INTO manual_refund_details (refund_request_id,token_hash,token_expires_at)
                 VALUES (?,?,?) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),token_expires_at=VALUES(token_expires_at),submitted_at=NULL,gcash_account_name=NULL,gcash_mobile=NULL,ownership_confirmed=0,verification_otp_hash=NULL,verification_otp_expires_at=NULL,verification_attempts=0,verification_send_count=0,verification_last_sent_at=NULL,email_verified_at=NULL,verification_locked_at=NULL");
             $upsert->bind_param('iss', $requestId, $hash, $expires); $upsert->execute(); $upsert->close();
             $update = $conn->prepare("UPDATE refund_requests SET status='awaiting_guest_details',approved_refund_method='manual_gcash' WHERE id=? AND status IN ('approved','awaiting_guest_details','partially_refunded','failed')");
             $update->bind_param('i', $requestId); $update->execute();
-            if ($update->affected_rows < 1) throw new RuntimeException('Refund status changed before the link could be issued.');
             $update->close();
             $book = $conn->prepare("UPDATE bookings SET refund_status='awaiting_guest_details' WHERE id=?");
             $book->bind_param('i', $refund['booking_id']); $book->execute(); $book->close();
@@ -125,10 +136,10 @@ try {
         $hash = hash('sha256', $token);
         $conn->begin_transaction();
         try {
-            $stmt = $conn->prepare("SELECT d.refund_request_id,d.verification_send_count,d.verification_last_sent_at,d.verification_locked_at,b.guest_email,b.guest_name,r.booking_id FROM manual_refund_details d JOIN refund_requests r ON r.id=d.refund_request_id JOIN bookings b ON b.id=r.booking_id WHERE d.token_hash=? AND d.token_expires_at>NOW() AND d.submitted_at IS NULL AND d.email_verified_at IS NULL AND r.status='awaiting_guest_details' LIMIT 1 FOR UPDATE");
+            $stmt = $conn->prepare("SELECT d.refund_request_id,d.verification_send_count,d.verification_last_sent_at,d.verification_locked_at,b.guest_email,b.guest_name,r.booking_id FROM manual_refund_details d JOIN refund_requests r ON r.id=d.refund_request_id JOIN bookings b ON b.id=r.booking_id WHERE d.token_hash=? AND d.token_expires_at>NOW() AND d.submitted_at IS NULL AND r.status='awaiting_guest_details' LIMIT 1 FOR UPDATE");
             $stmt->bind_param('s', $hash); $stmt->execute(); $refund = $stmt->get_result()->fetch_assoc(); $stmt->close();
             if (!$refund) throw new RuntimeException('This refund link is expired, already used, or invalid.');
-            if (!empty($refund['verification_locked_at'])) throw new RuntimeException('Phone verification is locked. Please contact the resort.');
+            if (!empty($refund['verification_locked_at'])) throw new RuntimeException('Email verification is locked. Please contact the resort.');
             if ((int)$refund['verification_send_count'] >= 3) throw new RuntimeException('The OTP send limit has been reached. Please contact the resort.');
             if (!empty($refund['verification_last_sent_at']) && strtotime($refund['verification_last_sent_at']) > time() - 60) throw new RuntimeException('Please wait 60 seconds before requesting another OTP.');
             if (!filter_var($refund['guest_email'] ?? '', FILTER_VALIDATE_EMAIL)) throw new RuntimeException('The booking does not have a valid saved email address. Please contact the resort.');
@@ -153,10 +164,10 @@ try {
         $hash = hash('sha256', $token);
         $conn->begin_transaction();
         try {
-            $stmt = $conn->prepare("SELECT d.refund_request_id,d.verification_otp_hash,d.verification_otp_expires_at,d.verification_attempts,d.verification_locked_at FROM manual_refund_details d JOIN refund_requests r ON r.id=d.refund_request_id WHERE d.token_hash=? AND d.token_expires_at>NOW() AND d.submitted_at IS NULL AND d.email_verified_at IS NULL AND r.status='awaiting_guest_details' LIMIT 1 FOR UPDATE");
+            $stmt = $conn->prepare("SELECT d.refund_request_id,d.verification_otp_hash,d.verification_otp_expires_at,d.verification_attempts,d.verification_locked_at FROM manual_refund_details d JOIN refund_requests r ON r.id=d.refund_request_id WHERE d.token_hash=? AND d.token_expires_at>NOW() AND d.submitted_at IS NULL AND d.verification_otp_hash IS NOT NULL AND r.status='awaiting_guest_details' LIMIT 1 FOR UPDATE");
             $stmt->bind_param('s', $hash); $stmt->execute(); $refund = $stmt->get_result()->fetch_assoc(); $stmt->close();
             if (!$refund) throw new RuntimeException('This refund link is expired, already used, or invalid.');
-            if (!empty($refund['verification_locked_at']) || (int)$refund['verification_attempts'] >= 5) throw new RuntimeException('Phone verification is locked. Please contact the resort.');
+            if (!empty($refund['verification_locked_at']) || (int)$refund['verification_attempts'] >= 5) throw new RuntimeException('Email verification is locked. Please contact the resort.');
             $valid = !empty($refund['verification_otp_hash']) && !empty($refund['verification_otp_expires_at']) && strtotime($refund['verification_otp_expires_at']) >= time() && password_verify($otp, $refund['verification_otp_hash']);
             if (!$valid) {
                 $attempts = (int)$refund['verification_attempts'] + 1;
@@ -164,10 +175,13 @@ try {
                 $failed->bind_param('iii', $attempts, $attempts, $refund['refund_request_id']); $failed->execute(); $failed->close();
                 $conn->commit();
                 SecurityLogger::log($conn, $attempts >= 5 ? 'REFUND_OTP_LOCKED' : 'REFUND_OTP_FAILED', 'Failed refund OTP verification for request #' . $refund['refund_request_id'] . '.', $attempts >= 5 ? SecurityLogger::LEVEL_WARNING : SecurityLogger::LEVEL_INFO, 'Guest');
-                throw new RuntimeException($attempts >= 5 ? 'Phone verification is locked. Please contact the resort.' : 'The verification code is incorrect or expired.');
+                throw new RuntimeException($attempts >= 5 ? 'Email verification is locked. Please contact the resort.' : 'The verification code is incorrect or expired.');
             }
-            $verified = $conn->prepare('UPDATE manual_refund_details SET email_verified_at=NOW(),verification_otp_hash=NULL,verification_otp_expires_at=NULL,verification_attempts=0 WHERE refund_request_id=?');
-            $verified->bind_param('i', $refund['refund_request_id']); $verified->execute(); $verified->close(); $conn->commit();
+            // A forwarded link must not inherit the verification from another browser.
+            $verifiedAt = date('Y-m-d H:i:s');
+            $verified = $conn->prepare('UPDATE manual_refund_details SET email_verified_at=?,verification_otp_hash=NULL,verification_otp_expires_at=NULL,verification_attempts=0 WHERE refund_request_id=?');
+            $verified->bind_param('si', $verifiedAt, $refund['refund_request_id']); $verified->execute(); $verified->close(); $conn->commit();
+            $_SESSION['manual_refund_verified'] = ['hash' => $hash, 'at' => $verifiedAt];
             SecurityLogger::log($conn, 'REFUND_EMAIL_VERIFIED', 'Booking email verified for refund request #' . $refund['refund_request_id'] . '.', SecurityLogger::LEVEL_INFO, 'Guest');
             $response = ['success' => true, 'message' => 'Email verified. You can now enter your GCash details.'];
         } catch (Throwable $e) { try { $conn->rollback(); } catch (Throwable $ignored) {} throw $e; }
@@ -194,11 +208,15 @@ try {
         if (!preg_match('/^09\d{9}$/', $mobile)) throw new RuntimeException('Enter a valid 11-digit Philippine mobile number beginning with 09.');
         if (empty($_POST['ownership_confirmed'])) throw new RuntimeException('Confirm that you own or are authorized to use this GCash account.');
         $hash = hash('sha256', $token);
+        $proof = $_SESSION['manual_refund_verified'] ?? null;
+        if (!$proof || !hash_equals($proof['hash'], $hash)) {
+            throw new RuntimeException('Verify your booking email in this browser before submitting GCash details.');
+        }
         $conn->begin_transaction();
         try {
             $stmt = $conn->prepare("SELECT d.refund_request_id,r.booking_id,r.net_refund,b.guest_name,b.guest_email FROM manual_refund_details d JOIN refund_requests r ON r.id=d.refund_request_id JOIN bookings b ON b.id=r.booking_id
-                WHERE d.token_hash=? AND d.token_expires_at>NOW() AND d.submitted_at IS NULL AND d.email_verified_at IS NOT NULL AND r.status='awaiting_guest_details' LIMIT 1 FOR UPDATE");
-            $stmt->bind_param('s', $hash); $stmt->execute(); $refund = $stmt->get_result()->fetch_assoc(); $stmt->close();
+                WHERE d.token_hash=? AND d.token_expires_at>NOW() AND d.submitted_at IS NULL AND d.email_verified_at IS NOT NULL AND d.email_verified_at=? AND r.status='awaiting_guest_details' LIMIT 1 FOR UPDATE");
+            $stmt->bind_param('ss', $hash, $proof['at']); $stmt->execute(); $refund = $stmt->get_result()->fetch_assoc(); $stmt->close();
             if (!$refund) throw new RuntimeException('Email verification is required before submitting GCash details, or this link has expired.');
 
             $update = $conn->prepare("UPDATE manual_refund_details SET gcash_account_name=?,gcash_mobile=?,ownership_confirmed=1,submitted_at=NOW(),token_hash=NULL WHERE refund_request_id=? AND submitted_at IS NULL");
@@ -214,7 +232,7 @@ try {
             sf_refund_log_history($conn, (int)$refund['refund_request_id'], null, 'awaiting_guest_details', 'details_submitted', (string)$refund['guest_name'], 'guest', 'Guest verified email and submitted GCash account details (' . sf_refund_mask_mobile($mobile) . ').');
             $conn->commit();
         } catch (Throwable $e) { $conn->rollback(); throw $e; }
-        unset($_SESSION['manual_refund_token']);
+        unset($_SESSION['manual_refund_token'], $_SESSION['manual_refund_verified']);
 
         // Notify guest that GCash details were received (deduplicated; failure never rolls back).
         if (!empty($refund['guest_email'])) {
@@ -296,7 +314,10 @@ try {
                 SecurityLogger::log($conn, 'REFUND_COMPLETION_EMAIL_FAILED', 'Refund request #' . $requestId . ' was completed, but the receipt email failed: ' . ($completionMail['error'] ?? 'unknown error'), SecurityLogger::LEVEL_WARNING, $actor);
             }
         }
-        $response = ['success' => true, 'message' => 'Manual GCash refund completed. A confirmation link was emailed to the guest.'];
+        $emailed = !empty($completionMail['success']);
+        $response = ['success' => true, 'receipt_emailed' => $emailed, 'message' => $emailed
+            ? 'Manual GCash refund completed. A confirmation link was emailed to the guest.'
+            : 'Transfer recorded, but the receipt email could not be sent. Do not send another transfer. Contact the guest to arrange receipt delivery.'];
     }
 } catch (Throwable $e) {
     $response = ['success' => false, 'message' => $e->getMessage()];

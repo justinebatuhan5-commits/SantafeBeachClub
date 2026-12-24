@@ -9,8 +9,8 @@ if ($source === false) {
 $required = [
     "refund_admin_authenticated()",
     "refund_staff_authenticated()",
-    "refund_request_token()",
-    "b.cancellation_token = ?",
+    "get_guest_booking()",
+    "b.id = ? AND b.cancellation_token = ? AND b.guest_email = ?",
     "WHERE booking_id = ? AND status = 'verified'",
 ];
 foreach ($required as $fragment) {
@@ -29,6 +29,10 @@ if (!str_contains($source, '"iisssddds"')) {
     throw new RuntimeException('Refund insert parameter types do not cover all nine bound values.');
 }
 
+$submit = explode("} elseif (\$action === 'get_request')", explode("if (\$action === 'submit_request')", $source)[1])[0];
+if (!str_contains($submit, 'if (!refund_staff_authenticated())') || str_contains($source, "['booking_token']")) {
+    throw new RuntimeException('Guest submissions must go through the verified booking review.');
+}
 $auth = file_get_contents(__DIR__ . '/../backend/helpers/api_auth_helper.php');
 if ($auth === false || !str_contains($auth, "(\$_SESSION['admin_role'] ?? '') === 'admin'")) {
     throw new RuntimeException('Administrative refund actions are not restricted to the administrator role.');
@@ -43,4 +47,4 @@ foreach (['Receptionist refund assistance', 'Submit Guest Request', "action=subm
     }
 }
 
-echo "Refund submission supports authenticated staff or a booking token; financial actions remain admin-only.\n";
+echo "API submission requires staff authentication and financial actions remain admin-only.\n";

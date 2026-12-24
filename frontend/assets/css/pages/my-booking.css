@@ -99,7 +99,7 @@
     border: 1.5px solid #E5E7EB;
     border-radius: 9px;
     font-size: 14px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     color: #1E293B;
     outline: none;
     transition: border-color 0.2s;
@@ -120,7 +120,7 @@
     border-radius: 9px;
     font-size: 15px;
     font-weight: 700;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     cursor: pointer;
     transition: background 0.2s;
     margin-top: 6px;
@@ -248,7 +248,7 @@
     cursor: pointer;
     text-decoration: none;
     transition: all 0.2s;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
 }
 .btn-portal-logout:hover { border-color: #7C533C; color: #7C533C; }
 .btn-portal-logout:focus-visible { outline: 3px solid #9C7353; outline-offset: 3px; }
@@ -302,7 +302,13 @@
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: 16px;
 }
-.info-item label {
+.info-item span {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1E293B;
+}
+.info-item label,
+.info-item .info-label {
     display: block;
     font-size: 11px;
     font-weight: 700;
@@ -310,11 +316,6 @@
     letter-spacing: 0.4px;
     color: #94A3B8;
     margin-bottom: 4px;
-}
-.info-item span {
-    font-size: 14px;
-    font-weight: 600;
-    color: #1E293B;
 }
 
 /* ── QR Section ── */
@@ -378,7 +379,7 @@
     border-radius: 9px;
     font-size: 13px;
     font-weight: 700;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     cursor: pointer;
     text-decoration: none;
     transition: all 0.2s;
@@ -403,10 +404,12 @@
     font-size: 14px;
 }
 .payment-row:last-child { border-bottom: none; }
-.payment-row label { color: #64748B; font-size: 13px; }
+.payment-row label,
+.payment-row .info-label { color: #64748B; font-size: 13px; }
 .payment-row strong { color: #1E293B; }
 .balance-row { background: #FFFBEB; margin: 0 -24px; padding: 12px 24px; border-radius: 0 0 8px 8px; }
-.balance-row label { color: #B45309; font-weight: 700; }
+.balance-row label,
+.balance-row .info-label { color: #B45309; font-weight: 700; }
 .balance-row strong { color: #B45309; font-size: 16px; }
 
 /* ── Ref chip ── */
@@ -604,7 +607,7 @@
     margin: 0 0 8px;
 }
 .booking-account-page .portal-welcome {
-    font-family: 'Playfair Display', Georgia, serif;
+    font-family: 'Fraunces', Georgia, serif;
     font-weight: 600;
     color: #FFFBF4;
     font-size: clamp(26px, 4vw, 35px);
@@ -668,7 +671,7 @@
     border-radius: 12px;
     font-size: 13px;
     font-weight: 600;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     text-decoration: none;
     color: #FFF6E8;
     background: rgba(255, 255, 255, 0.1);
@@ -766,18 +769,19 @@
     border: 1px solid #ECE2D6;
     border-radius: 12px;
 }
-.booking-account-page .info-item label {
-    color: #827162;
-    letter-spacing: 0.9px;
-    margin-bottom: 6px;
-    font-size: 10.5px;
-}
 .booking-account-page .info-item span {
     display: block;
     color: #2B2420;
     font-size: 14.5px;
     font-weight: 600;
     overflow-wrap: anywhere;
+}
+.booking-account-page .info-item label,
+.booking-account-page .info-item .info-label {
+    color: #827162;
+    letter-spacing: 0.9px;
+    margin-bottom: 6px;
+    font-size: 10.5px;
 }
 .booking-account-page .info-sub {
     display: block;
@@ -820,7 +824,8 @@
     padding: 13px 0;
     border-bottom: 1px solid #F1EAE1;
 }
-.booking-account-page .payment-row label {
+.booking-account-page .payment-row label,
+.booking-account-page .payment-row .info-label {
     color: #6E6259;
     font-size: 13.5px;
 }
@@ -855,7 +860,8 @@
     border-radius: 0;
     align-items: center;
 }
-.booking-account-page .balance-label-group label {
+.booking-account-page .balance-label-group label,
+.booking-account-page .balance-label-group .info-label {
     display: block;
     color: #9A5513;
     font-size: 13.5px;
@@ -877,6 +883,7 @@
     border-top-color: #BBF7D0;
 }
 .booking-account-page .balance-row.is-settled label,
+.booking-account-page .balance-row.is-settled .info-label,
 .booking-account-page .balance-row.is-settled strong {
     color: #166534;
 }
@@ -908,7 +915,7 @@
 }
 .booking-account-page .qr-pass-top h2 {
     margin: 0;
-    font-family: 'Playfair Display', Georgia, serif;
+    font-family: 'Fraunces', Georgia, serif;
     font-size: 18px;
     font-weight: 600;
     color: #FFFDF8;

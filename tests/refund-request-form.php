@@ -19,6 +19,7 @@ function assert_refund_form_test(bool $condition, string $message): void
 
 final class FakeRefundResult
 {
+    public int $num_rows;
     /** @var array<int, array<string|int, mixed>> */
     private array $rows;
     private int $index = 0;
@@ -27,6 +28,7 @@ final class FakeRefundResult
     public function __construct(array $rows)
     {
         $this->rows = array_values($rows);
+        $this->num_rows = count($rows);
     }
 
     public function fetch_assoc(): ?array
@@ -71,7 +73,8 @@ final class FakeRefundStmt extends mysqli_stmt
         return true;
     }
 
-    public function get_result(): FakeRefundResult|false
+    #[\ReturnTypeWillChange]
+    public function get_result()
     {
         return new FakeRefundResult($this->conn->rowsForPrepared($this->sql, $this->params));
     }
@@ -101,6 +104,9 @@ final class FakeRefundMysqli extends mysqli
     public function query(string $query, int $result_mode = MYSQLI_STORE_RESULT)
     {
         $this->executedSql[] = $query;
+        if (str_contains($query, 'SHOW COLUMNS') && $this->databaseName) {
+            return new FakeRefundResult([['Field' => 'fixture']]);
+        }
         if (stripos($query, 'SELECT DATABASE()') !== false) {
             return new FakeRefundResult([[$this->databaseName]]);
         }
@@ -168,26 +174,32 @@ $conn->bookingRow = [
     'guest_name' => 'Justine Batuhan',
     'guest_email' => 'justine@example.com',
     'accommodation_name' => 'Beach Villa <103>',
-    'check_in' => '2026-11-15',
-    'check_out' => '2026-11-16',
+    'check_in' => '2099-11-15',
+    'check_out' => '2099-11-16',
     'status' => 'Confirmed',
     'cancellation_token' => '077d37b6d6a390a5100fdb288899c158',
 ];
 $conn->paymentRow = [
-    'payment_id' => 987,
+    'id' => 987,
+    'status' => 'verified',
     'amount' => '3950.00',
     'payment_method' => 'GCash QR',
 ];
 
+set_guest_booking(['booking' => $conn->bookingRow]);
+$_SESSION['guest_booking_verified_at'] = time() - 1801;
+assert_refund_form_test(sfbc_handle_refund_request_page($conn) === ['verify' => true] && !get_guest_booking(),
+    'Expired sessions must verify before accessing booking or refund details');
+set_guest_booking(['booking' => $conn->bookingRow]);
 $state = sfbc_handle_refund_request_page($conn);
 assert_refund_form_test(
     $state['error_message'] === ''
     && is_array($state['booking'])
-    && (int)$state['booking']['payment_id'] === 987
-    && (float)$state['booking']['amount'] === 3950.0
-    && $state['booking']['payment_method'] === 'GCash QR'
+    && $state['refund_breakdown']['primary_payment_id'] === 987
+    && $state['refund_breakdown']['eligible_refund'] === 3950.0
+    && $state['refund_breakdown']['primary_payment_method'] === 'GCash QR'
     && $state['refund_preference_ready'] === true,
-    'GET with valid token loads booking and latest verified payment via single-table queries'
+    'Verified guest loads the shared estimate via single-table payment queries'
 );
 
 ob_start();
@@ -197,6 +209,8 @@ $rendered = (string)ob_get_clean();
 assert_refund_form_test(
     str_contains($rendered, '<form method="POST">')
     && str_contains($rendered, 'REF-120001')
+    && str_contains($rendered, 'Cancel booking &amp; request refund')
+    && str_contains($rendered, 'name="csrf_token"')
     && str_contains($rendered, 'Beach Villa &lt;103&gt;'),
     'Refund form renders booking details and escapes accommodation name'
 );
@@ -209,9 +223,9 @@ $noPayState = sfbc_handle_refund_request_page($noPayConn);
 assert_refund_form_test(
     $noPayState['refund_preference_ready'] === false
     && is_array($noPayState['booking'])
-    && $noPayState['booking']['payment_id'] === null
-    && $noPayState['booking']['amount'] === null
-    && $noPayState['booking']['payment_method'] === null
+    && $noPayState['refund_breakdown']['primary_payment_id'] === null
+    && !$noPayState['review']['refund']
+    && $noPayState['review']['allowed']
     && $noPayState['error_message'] === '',
     'Handles null DATABASE() and missing verified payment without throwing'
 );

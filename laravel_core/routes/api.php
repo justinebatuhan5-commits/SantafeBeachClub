@@ -59,13 +59,18 @@ Route::prefix('v1')->group(function () {
     });
 
     // -------------------------------------------------------------
-    // Authenticated / Protected Operations (Sanctum & Service Bridge)
+    // Authenticated User Operations (Sanctum)
     // -------------------------------------------------------------
-    Route::middleware(['service.bridge'])->group(function () {
+    Route::middleware(['auth:sanctum'])->group(function () {
         // Auth management
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+    });
 
+    // -------------------------------------------------------------
+    // Authenticated / Protected Operations (Sanctum or HMAC Service Bridge)
+    // -------------------------------------------------------------
+    Route::middleware(['service.bridge'])->group(function () {
         // Receptionist & Admin operations
         Route::get('/reservations', [ReservationController::class, 'index']);
         Route::post('/reservations/{id}/confirm', [ReservationController::class, 'confirm']);

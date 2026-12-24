@@ -155,7 +155,6 @@ if (!class_exists('SantafeMailer')) {
                     $rawResp = curl_exec($ch);
                     $curlErr = curl_error($ch);
                     $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                    curl_close($ch);
 
                     if ($rawResp === false) {
                         throw new \PHPMailer\PHPMailer\Exception('Mail webhook request failed: ' . $curlErr);
@@ -177,8 +176,11 @@ if (!class_exists('SantafeMailer')) {
                         ],
                     ]);
                     $rawResp = @file_get_contents($webhookUrl, false, $ctx);
-                    if (isset($http_response_header) && is_array($http_response_header)) {
-                        foreach ($http_response_header as $hdr) {
+                    $responseHeaders = function_exists('http_get_last_response_headers')
+                        ? http_get_last_response_headers()
+                        : (get_defined_vars()['http_response_header'] ?? []);
+                    if (is_array($responseHeaders)) {
+                        foreach ($responseHeaders as $hdr) {
                             if (preg_match('#^HTTP/\S+\s+(\d{3})#i', $hdr, $m)) {
                                 $httpCode = (int) $m[1];
                             }

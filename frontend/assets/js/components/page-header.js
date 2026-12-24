@@ -114,7 +114,10 @@ function showNotificationDetailModal(data) {
             method: 'POST',
             body: formData
         })
-        .then(function(r) { return r.json(); })
+        .then(function(r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
         .then(function(res) {
             if (res && res.success) {
                 var badgeEl = document.getElementById('headerNotifBadge');

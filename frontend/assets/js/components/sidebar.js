@@ -88,6 +88,7 @@
 function showConfirm(opts) {
     var savedScrollX = window.scrollX || window.pageXOffset || 0;
     var savedScrollY = window.scrollY || window.pageYOffset || 0;
+    var lastFocusedEl = document.activeElement;
     var overlay   = document.getElementById('sfbc-confirm-overlay');
     // Ensure overlay is attached to document.body to avoid clipping by transformed ancestors
     if (overlay && overlay.parentNode !== document.body) { document.body.appendChild(overlay); }
@@ -127,6 +128,27 @@ function showConfirm(opts) {
 
     overlay.style.display = 'flex';
 
+    function closeConfirm(restoreScroll) {
+        overlay.style.display = 'none';
+        document.removeEventListener('keydown', onConfirmKeyDown);
+        if (restoreScroll) {
+            window.scrollTo(savedScrollX, savedScrollY);
+        }
+        if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+            lastFocusedEl.focus();
+        }
+        lastFocusedEl = null;
+    }
+
+    function onConfirmKeyDown(e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeConfirm(true);
+        }
+    }
+
+    document.addEventListener('keydown', onConfirmKeyDown);
+
     // Clone buttons to remove stale listeners
     var newOk = okBtn.cloneNode(true);
     okBtn.parentNode.replaceChild(newOk, okBtn);
@@ -135,7 +157,7 @@ function showConfirm(opts) {
     newOk.onmouseover = function() { this.style.background = darkenHex(opts.confirmColor || '#DC2626'); };
     newOk.onmouseout  = function() { this.style.background = opts.confirmColor || '#DC2626'; };
     newOk.addEventListener('click', function() {
-        overlay.style.display = 'none';
+        closeConfirm(false);
         try { sessionStorage.setItem('sbc_scroll_restore', JSON.stringify({ path: window.location.pathname, x: savedScrollX, y: savedScrollY })); } catch (e) {}
         if (typeof opts.onConfirm === 'function') opts.onConfirm();
     });
@@ -144,16 +166,18 @@ function showConfirm(opts) {
     cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
     newCancel.addEventListener('click', function(e) {
         if (e && e.preventDefault) e.preventDefault();
-        overlay.style.display = 'none';
-        window.scrollTo(savedScrollX, savedScrollY);
+        closeConfirm(true);
     });
 
     overlay.onclick = function(e) {
         if (e.target === overlay) {
-            overlay.style.display = 'none';
-            window.scrollTo(savedScrollX, savedScrollY);
+            closeConfirm(true);
         }
     };
+
+    if (typeof newCancel.focus === 'function') {
+        newCancel.focus();
+    }
 }
 
 function darkenHex(hex) {
@@ -699,6 +723,7 @@ function darkenHex(hex) {
     let camerasList  = [];
     let savedScrollX = 0;
     let savedScrollY = 0;
+    let lastFocusedQrEl = null;
 
     const video     = document.getElementById('qr-video');
     const canvas    = document.getElementById('qr-canvas');
@@ -707,6 +732,7 @@ function darkenHex(hex) {
     const flashEl   = document.getElementById('qr-success-flash');
     const overlayEl = document.getElementById('qr-scanner-overlay');
     const camSelect = document.getElementById('qr-cam-select');
+    const closeBtn  = document.getElementById('qr-close-btn');
 
     /* ── PUBLIC: toggle open/close ── */
     window.launchDesktopScanner = function() {
@@ -715,9 +741,11 @@ function darkenHex(hex) {
 
     window.openQrScanner = function() {
         if (scannerOpen || !overlayEl) return;
+        lastFocusedQrEl = document.activeElement;
         scannerOpen = true;
         done = false;
         overlayEl.classList.add('open');
+        if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
         if (flashEl) flashEl.classList.remove('show');
         if (statusEl) statusEl.textContent = 'Starting camera\u2026';
         if (camSelect) camSelect.style.display = 'none';
@@ -758,6 +786,10 @@ function darkenHex(hex) {
         if (overlayEl) overlayEl.classList.remove('open');
         stopCamera();
         window.scrollTo(savedScrollX, savedScrollY);
+        if (lastFocusedQrEl && typeof lastFocusedQrEl.focus === 'function') {
+            lastFocusedQrEl.focus();
+        }
+        lastFocusedQrEl = null;
     };
 
     if (camSelect) {

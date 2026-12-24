@@ -10,47 +10,48 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
 
     // Handle POST request to check-in
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'checkin') {
-        $booking_id = intval($_POST['booking_id']);
-        $serverFinancials = sf_booking_financials($conn, $booking_id);
-        if (!$serverFinancials || !in_array($serverFinancials['status'], ['Pending', 'Confirmed'], true)) {
-            http_response_code(409);
-            exit('Booking is not eligible for check-in.');
-        }
-        if (!isset($serverFinancials['balance_due'])) {
-            http_response_code(409);
-            exit('Stay total needs front-desk review before check-in.');
-        }
-        $serverBalanceDue = (float)$serverFinancials['balance_due'];
-        if ($serverBalanceDue > 0.009 && ($_POST['collect_payment'] ?? '') !== '1') {
-            http_response_code(409);
-            exit('The remaining balance must be paid before check-in.');
-        }
-        $discountCheckin = pm_query($conn, 'SELECT * FROM booking_discounts WHERE booking_id=?', [$booking_id])->get_result()->fetch_assoc();
-        if ($discountCheckin && $discountCheckin['state'] !== 'Confirmed') {
-            header('Location: discount_requests.php?booking=' . $booking_id);
-            exit;
-        }
+        require_csrf_token();
+        $booking_id = intval($_POST['booking_id'] ?? 0);
         $print_params = '';
 
-        // Check if there is a payment to record
-        if (isset($_POST['collect_payment']) && $_POST['collect_payment'] === '1') {
-            $payment_method = $_POST['payment_method'] ?? 'Front Desk Cash';
-            $balance_amount = $serverBalanceDue;
+        $conn->begin_transaction();
+        try {
+            $serverFinancials = sf_booking_financials($conn, $booking_id, true);
+            if (!$serverFinancials || !in_array($serverFinancials['status'], ['Pending', 'Confirmed'], true)) {
+                $conn->rollback();
+                http_response_code(409);
+                exit('Booking is not eligible for check-in.');
+            }
+            if (!isset($serverFinancials['balance_due'])) {
+                $conn->rollback();
+                http_response_code(409);
+                exit('Stay total needs front-desk review before check-in.');
+            }
+            $serverBalanceDue = (float)$serverFinancials['balance_due'];
+            if ($serverBalanceDue > 0.009 && ($_POST['collect_payment'] ?? '') !== '1') {
+                $conn->rollback();
+                http_response_code(409);
+                exit('The remaining balance must be paid before check-in.');
+            }
+            $discountCheckin = pm_query($conn, 'SELECT * FROM booking_discounts WHERE booking_id=?', [$booking_id])->get_result()->fetch_assoc();
+            if ($discountCheckin && $discountCheckin['state'] !== 'Confirmed') {
+                $conn->rollback();
+                header('Location: discount_requests.php?booking=' . $booking_id);
+                exit;
+            }
 
-            $amount_tendered = isset($_POST['amount_tendered']) && $_POST['amount_tendered'] !== '' ? floatval($_POST['amount_tendered']) : $balance_amount;
-            $change_amount = isset($_POST['change_amount']) && $_POST['change_amount'] !== '' ? floatval($_POST['change_amount']) : 0;
-            $ref_no = trim($_POST['reference_number'] ?? '');
+            // Check if there is a payment to record
+            if (isset($_POST['collect_payment']) && $_POST['collect_payment'] === '1') {
+                $payment_method = $_POST['payment_method'] ?? 'Front Desk Cash';
+                $balance_amount = $serverBalanceDue;
 
-            if ($balance_amount > 0) {
-                $g_stmt = $conn->prepare("SELECT guest_name, guest_email FROM bookings WHERE id = ?");
-                $g_stmt->bind_param("i", $booking_id);
-                $g_stmt->execute();
-                $g_res = $g_stmt->get_result()->fetch_assoc();
-                $g_stmt->close();
+                $amount_tendered = isset($_POST['amount_tendered']) && $_POST['amount_tendered'] !== '' ? floatval($_POST['amount_tendered']) : $balance_amount;
+                $change_amount = isset($_POST['change_amount']) && $_POST['change_amount'] !== '' ? floatval($_POST['change_amount']) : 0;
+                $ref_no = trim($_POST['reference_number'] ?? '');
 
-                if ($g_res) {
-                    $guest_name = $g_res['guest_name'];
-                    $guest_email = $g_res['guest_email'];
+                if ($balance_amount > 0) {
+                    $guest_name = $serverFinancials['guest_name'] ?? '';
+                    $guest_email = $serverFinancials['guest_email'] ?? '';
                     $txn_id = (!empty($ref_no) && $payment_method !== 'Front Desk Cash') ? $ref_no : 'TXN-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
 
                     $p_stmt = $conn->prepare("INSERT INTO payments (booking_id, guest_name, guest_email, amount, payment_method, transaction_id, status, accounting_status, amount_tendered, change_amount, purpose) VALUES (?, ?, ?, ?, ?, ?, 'verified', 'deferred', ?, ?, 'balance')");
@@ -76,20 +77,33 @@ function sfbc_handle_admin_checkin_page(mysqli $conn): array
                     $n_stmt->close();
                 }
             }
-        }
 
-        $stmt = $conn->prepare("UPDATE bookings SET status = 'Checked In' WHERE id = ?");
-        $stmt->bind_param("i", $booking_id);
-        $stmt->execute();
-        $stmt->close();
-        sf_refresh_balance_status($conn, $booking_id);
+            $stmt = $conn->prepare("UPDATE bookings SET status = 'Checked In' WHERE id = ?");
+            $stmt->bind_param("i", $booking_id);
+            $stmt->execute();
+            $stmt->close();
+            sf_refresh_balance_status($conn, $booking_id);
 
-        $room_query = $conn->query("SELECT room_id FROM bookings WHERE id = $booking_id");
-        if ($room_query && $room_query->num_rows > 0) {
-            $room_id = $room_query->fetch_assoc()['room_id'];
-            if ($room_id) {
-                $conn->query("UPDATE rooms SET status = 'occupied' WHERE id = $room_id");
+            $room_id = intval($serverFinancials['room_id'] ?? 0);
+            if ($room_id > 0) {
+                $r_stmt = $conn->prepare("UPDATE rooms SET status = 'occupied' WHERE id = ?");
+                $r_stmt->bind_param("i", $room_id);
+                $r_stmt->execute();
+                $r_stmt->close();
             }
+
+            $conn->commit();
+        } catch (Throwable $e) {
+            $conn->rollback();
+            error_log('Check-in transaction failed for booking #' . $booking_id . ': ' . $e->getMessage());
+            http_response_code(500);
+            if (isset($_POST['format']) && $_POST['format'] === 'json') {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'error' => 'Check-in failed. Please try again.']);
+            } else {
+                exit('Check-in failed. Please try again.');
+            }
+            exit;
         }
 
         $admin_user = $_SESSION['admin_username'] ?? 'System';

@@ -13,6 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
  * Store a verified guest booking in session after a successful lookup.
  */
 function set_guest_booking(array $booking_data): void {
+    unset($_SESSION['refund_review']);
     $_SESSION['guest_booking'] = $booking_data;
     $_SESSION['guest_booking_verified_at'] = time();
 }
@@ -38,7 +39,7 @@ function get_guest_booking(): ?array {
  * Clear the guest booking session (logout).
  */
 function clear_guest_booking(): void {
-    unset($_SESSION['guest_booking'], $_SESSION['guest_booking_verified_at']);
+    unset($_SESSION['guest_booking'], $_SESSION['guest_booking_verified_at'], $_SESSION['refund_review']);
 }
 
 /**

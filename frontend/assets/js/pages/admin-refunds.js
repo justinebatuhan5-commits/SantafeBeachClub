@@ -74,7 +74,10 @@
         fd.append('csrf_token', refundCsrfToken);
 
         fetch('../backend/api/refund_request_api.php?action=approve', { method: 'POST', body: fd })
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
                 if (data.success) {
                     showToast('Refund approved. Payment processing remains pending.', 'success');
@@ -119,12 +122,14 @@
         fd.append('csrf_token', refundCsrfToken);
 
         fetch('../backend/api/refund_request_api.php?action=reject', { method: 'POST', body: fd })
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
                 if (data.success) {
                     closeModal('rejectModal');
-                    showToast('Refund rejected. Guest has been notified.', 'success');
-                    setTimeout(() => location.reload(), 1200);
+                    reportDecision(data);
                 } else {
                     btn.innerHTML = 'Reject Request';
                     btn.disabled = false;
@@ -136,6 +141,16 @@
                 btn.disabled = false;
                 showToast('Network error. Please try again.', 'error');
             });
+    }
+
+    async function reportDecision(data) {
+        if (!data.guest_notified) {
+            await SiteDialog.alert(data.message + ' The guest email could not be sent. Please contact the guest directly.');
+            location.reload();
+            return;
+        }
+        showToast(data.message + ' Guest email sent.', 'success');
+        setTimeout(() => location.reload(), 1200);
     }
 
     async function cancelRefundApproval(refundId, btn) {
@@ -151,8 +166,7 @@
             const response = await fetch('../backend/api/refund_request_api.php?action=cancel_approval', { method: 'POST', body: fd });
             const data = await response.json();
             if (!data.success) throw new Error(data.message || 'Could not cancel approval.');
-            showToast('Refund approval cancelled. No money was refunded.', 'success');
-            setTimeout(() => location.reload(), 1000);
+            await reportDecision(data);
         } catch (error) {
             btn.disabled = false;
             btn.innerHTML = original;
@@ -330,7 +344,11 @@
             const response = await fetch('../backend/api/manual_refund_api.php?action=complete', { method: 'POST', body: fd });
             const data = await response.json();
             if (!data.success) throw new Error(data.message || 'Could not complete refund.');
-            showToast(data.message, 'success');
+            if (data.receipt_emailed === false) {
+                await SiteDialog.alert(data.message, { title: 'Receipt email failed' });
+            } else {
+                showToast(data.message, 'success');
+            }
             setTimeout(() => { location.href = 'admin_refunds?status=completed'; }, 1000);
         } catch (error) {
             btn.disabled = false;
@@ -371,8 +389,12 @@
         try {
             const response = await fetch('../backend/api/refund_request_api.php?action=' + encodeURIComponent(action), { method: 'POST', body: fd });
             const data = await response.json();
-            if (!data.success) throw new Error(data.message || 'Refund action failed.');
-            showToast(data.message || fallbackMessage, 'success');
+            const result = data.data || {};
+            if (!data.success && !result.reconciliation_required) throw new Error(data.message || 'Refund action failed.');
+            if (action === 'process_paymongo') closePayMongoRefundModal();
+            const warning = result.reconciliation_required || result.item_status === 'failed'
+                || (result.can_retry === false && result.item_status !== 'completed');
+            showToast(data.message || fallbackMessage, warning ? 'warning' : 'success');
             setTimeout(() => location.reload(), 1200);
         } catch (error) {
             btn.disabled = false;
@@ -383,7 +405,10 @@
 
     function viewDetails(refundId) {
         fetch(`../backend/api/refund_request_api.php?action=get_request&request_id=${refundId}`)
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
                 if (data.success) {
                     const r = data.data;

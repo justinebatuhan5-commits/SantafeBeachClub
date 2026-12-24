@@ -1,11 +1,9 @@
 <!-- RIGHT SIDEBAR (SUMMARY) -->
 <aside class="bk-sidebar" id="stay-summary">
-    <!-- Dark branded header -->
     <div class="bk-sidebar-header">
-        <span class="bk-sb-kicker">Reservation Summary</span>
-        <h3 class="bk-sb-title">Booking Summary</h3>
+        <h3 class="bk-sb-title">Your stay</h3>
         <?php if ($full_name): ?>
-        <div style="color:rgba(255,255,255,0.72); font-size:13px; margin-top:4px;"><?php echo htmlspecialchars($full_name); ?></div>
+        <div class="summary-guest"><?php echo htmlspecialchars($full_name); ?></div>
         <?php endif; ?>
     </div>
 
@@ -25,7 +23,6 @@
         </div>
 
         <div class="bk-sb-meta">
-            <small>Extras &middot; <?= (int)$extra_adults ?> <?= $extra_adults === 1 ? 'adult' : 'adults' ?>, <?= (int)$extra_children ?> <?= $extra_children === 1 ? 'child' : 'children' ?></small>
             <span class="stay-facts" aria-label="Stay details">
                 <span><?php echo $nights; ?> night<?php echo $nights > 1 ? 's' : ''; ?></span>
                 <span>1 room</span>
@@ -67,13 +64,13 @@
         <?php endif; ?>
 
         <div class="bk-sb-room-detail">
-            <strong>1 &times; <?php echo htmlspecialchars($accommodation_name); ?></strong>
+            <strong><?= $roomDisplay ?></strong>
             <?php echo $guests_total; ?> guest<?php echo $guests_total > 1 ? 's' : ''; ?>
             <?php if ($has_breakfast): ?><br><span style="color:var(--green); font-size:12px; font-weight:600;">Breakfast included</span><?php endif; ?>
         </div>
 
         <div class="bk-sb-total-row" id="regularSummaryTotal">
-            <span>Total Stay Cost</span>
+            <span>Stay total</span>
             <span>₱ <?php echo number_format($total_amount, 2); ?></span>
         </div>
 
@@ -82,22 +79,12 @@
             <span>₱ <?php echo number_format($deposit_amount, 2); ?></span>
         </div>
 
+        <?php if (!$fullPayment): ?>
+        <div class="balance-note">Balance of &#8369;<?= number_format($total_amount - $deposit_amount, 2) ?> due <?= htmlspecialchars($balanceDeadline) ?></div>
+        <?php endif; ?>
         <div class="bk-sb-tax-note">Price includes all taxes and applicable fees</div>
         <div id="discountSummary" hidden><p><strong>Estimated total after 20% discount: ₱ <?php echo number_format(round($pricing['subtotal'] * .8, 2), 2); ?></strong></p><p>No payment due while awaiting ID verification. Any promo code shown above will not apply.</p></div>
     </div>
 
-    <div class="bk-trust-badges">
-        <div class="bk-trust-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>Encrypted</span>
-        </div>
-        <div class="bk-trust-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>Direct Rate</span>
-        </div>
-        <div class="bk-trust-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span>24/7 Desk</span>
-        </div>
-    </div>
+    <a class="return-to-form" href="#booking-details">Back to booking</a>
 </aside>

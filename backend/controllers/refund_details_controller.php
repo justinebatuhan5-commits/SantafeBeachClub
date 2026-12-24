@@ -40,7 +40,10 @@ function sfbc_handle_refund_details_page(mysqli $conn): array
         ? 'the email saved with your booking'
         : substr($email, 0, min(2, $at)) . str_repeat('•', max(3, $at - 2)) . substr($email, $at);
     $emailReady = filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
-    $verified = !empty($refund['email_verified_at']);
+    $proof = $_SESSION['manual_refund_verified'] ?? null;
+    $verified = !empty($refund['email_verified_at']) && $proof
+        && hash_equals($proof['hash'], $hash)
+        && $proof['at'] === $refund['email_verified_at'];
 
     return compact('token', 'valid', 'refund', 'maskedEmail', 'emailReady', 'verified');
 }

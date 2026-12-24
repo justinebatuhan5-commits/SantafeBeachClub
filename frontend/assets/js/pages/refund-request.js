@@ -4,7 +4,7 @@ function updateCharCount() {
     if (!textarea || !charCount) return;
 
     const count = textarea.value.length;
-    const maxCount = 500;
+    const maxCount = textarea.maxLength;
     charCount.textContent = String(Math.min(count, maxCount));
 
     if (count > maxCount) {

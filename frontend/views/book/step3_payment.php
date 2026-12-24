@@ -1,9 +1,9 @@
 <input type="hidden" name="reviewed_amount" value="<?= (int)round($deposit_amount * 100) ?>">
 <div class="bk-card bk-discount-card">
-    <h2 class="bk-card-title">Senior Citizen / PWD discount</h2>
-    <p class="bk-card-sub">Applicable to valid Senior Citizen or PWD ID holders upon front desk verification.</p>
+    <h2 class="bk-card-title">Booking type</h2>
+    <p class="bk-card-sub">Select a regular booking or request a Senior Citizen or PWD discount with a valid ID.</p>
     <input type="hidden" name="discount_request_nonce" value="<?php echo htmlspecialchars($_SESSION['discount_request_nonce'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-    <label for="discountCategory">Booking type</label>
+    <label for="discountCategory">Choose a rate</label>
     <select name="discount_category" id="discountCategory" class="bk-input">
         <option value="regular">Regular booking</option>
         <option value="senior">Senior Citizen — request 20% discount</option>
@@ -44,11 +44,11 @@
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                 </span>
                 <span class="bk-pay-title-wrap">
-                    <strong class="bk-pay-title">Instant Online (GCash / Maya / Cards / QR Ph)</strong>
-                    <span class="bk-pay-subtitle">Fastest confirmation &bull; Powered by PayMongo</span>
+                    <strong class="bk-pay-title">Pay online</strong>
+                    <span class="bk-pay-subtitle">GCash, Maya, cards or QR Ph via PayMongo</span>
                 </span>
             </span>
-            <span class="bk-pay-badge bk-pay-badge--auto">Auto Confirmed</span>
+            <span class="bk-pay-badge bk-pay-badge--auto">Instant verification</span>
         </label>
         <div id="paymongo-form" class="bk-card-form">
             <div class="bk-pay-infobox bk-pay-infobox--emerald">
@@ -95,6 +95,7 @@
             <div class="bk-form-group" style="width:100%; text-align:left;">
                 <label for="bankReceiptInput">Upload Payment Receipt (JPG, PNG, PDF &mdash; Max 2MB) <span class="req">*</span></label>
                 <input type="file" name="bank_receipt" id="bankReceiptInput" accept="image/jpeg,image/png,image/webp,application/pdf" data-max-size="2" data-label="Bank receipt" style="width:100%; padding:12px 15px; border:1.5px dashed #C8996F; border-radius:10px; font-size:13.5px; outline:none; background:#FAF7F2; color:#6E6259; box-sizing:border-box;" onchange="validateReceiptFile(this, ['jpg','jpeg','png','pdf'], 'bankReceiptError')">
+                <div id="bankReceiptRequiredError" style="display:none; color:#B91C1C; font-size:12px; margin-top:6px; font-weight:500;">Please upload a screenshot or image of your bank receipt.</div>
                 <div id="bankReceiptError" style="display:none; color:#B91C1C; font-size:12px; margin-top:6px; font-weight:500; background:#FEF2F2; border:1px solid #FECACA; border-radius:6px; padding:8px 12px; align-items:center; gap:6px;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     <span>Invalid file. Please upload an actual JPG, PNG, or PDF file — renaming other file types (e.g. .exe renamed to .png) is not allowed.</span>
@@ -113,7 +114,7 @@
                     <img src="assets/images/gcash_logo.png?v=<?php echo time(); ?>" alt="GCash" style="width:20px; height:20px; border-radius:4px; object-fit:contain; display:block;">
                 </span>
                 <span class="bk-pay-title-wrap">
-                    <strong class="bk-pay-title">GCash QR Screenshot</strong>
+                    <strong class="bk-pay-title">GCash QR</strong>
                     <span class="bk-pay-subtitle">Scan QR code and upload proof of payment</span>
                 </span>
             </span>
@@ -174,6 +175,7 @@
                 <div class="bk-form-group" style="width:100%; text-align:left;">
                     <label for="gcashReceiptInput">Upload GCash Receipt Screenshot (JPG or PNG &mdash; Max 2MB) <span class="req">*</span></label>
                     <input type="file" name="gcash_receipt" id="gcashReceiptInput" accept="image/jpeg,image/png" data-max-size="2" data-label="GCash receipt" style="width:100%; padding:12px 15px; border:1.5px dashed #C8996F; border-radius:10px; font-size:13.5px; outline:none; background:#FAF7F2; color:#6E6259; box-sizing:border-box;" onchange="validateReceiptFile(this, ['jpg','jpeg','png'], 'gcashReceiptError')">
+                    <div id="gcashReceiptRequiredError" style="display:none; color:#B91C1C; font-size:12px; margin-top:6px; font-weight:500;">Please upload a screenshot of your GCash payment receipt.</div>
                     <div id="gcashReceiptError" style="display:none; color:#B91C1C; font-size:12px; margin-top:6px; font-weight:500; background:#FEF2F2; border:1px solid #FECACA; border-radius:6px; padding:8px 12px; align-items:center; gap:6px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         <span>Invalid file. Please upload an actual JPG or PNG screenshot — renaming other file types is not allowed.</span>
@@ -233,7 +235,7 @@
     </div>
     <label class="bk-checkbox-label">
         <input type="checkbox" required>
-        <span>Please check this box to indicate that you have read and agree to the <a href="terms" target="_blank" rel="noopener noreferrer">Booking Policies, Terms of Service, and Privacy Policy</a>.</span>
+        <span>I have read and agree to the <a href="terms" target="_blank" rel="noopener noreferrer">Booking Policies, Terms of Service, and Privacy Policy</a>.</span>
     </label>
 </div>
 

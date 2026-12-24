@@ -8,7 +8,7 @@ body {
     display: grid;
     place-items: center;
     background: #f4f1ed;
-    font-family: Outfit, sans-serif;
+    font-family: 'DM Sans', sans-serif;
     color: #172033;
 }
 
@@ -65,7 +65,7 @@ button {
     border-radius: 10px;
     background: var(--sfbc-brown, #84563C);
     color: #fff;
-    font: 700 15px Outfit;
+    font: 700 15px 'DM Sans';
     cursor: pointer;
 }
 

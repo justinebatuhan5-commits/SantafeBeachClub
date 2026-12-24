@@ -9,7 +9,7 @@ $sfbc_chat_csrf = get_csrf_token();
 
 $sfbc_script_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
 $sfbc_asset_prefix = (strpos($sfbc_script_dir, '/frontend') !== false || is_file('assets/logo.jpg')) ? '' : 'frontend/';
-$sfbc_logo_url = $sfbc_asset_prefix . 'assets/logo.jpg';
+$sfbc_logo_url = $sfbc_asset_prefix . 'assets/sandy-pet.svg';
 $sfbc_widget_css = $sfbc_asset_prefix . 'assets/css/components/chatbot-widget.css?v=' . (int) @filemtime(__DIR__ . '/../assets/css/components/chatbot-widget.css');
 $sfbc_widget_js  = $sfbc_asset_prefix . 'assets/js/components/chatbot-widget.js?v=' . (int) @filemtime(__DIR__ . '/../assets/js/components/chatbot-widget.js');
 $sfbc_voice_css     = $sfbc_asset_prefix . 'assets/css/components/voice-assistant.css?v=' . (int) @filemtime(__DIR__ . '/../assets/css/components/voice-assistant.css');
@@ -43,7 +43,7 @@ $sfbc_widget_cfg = [
 
 <div id="sfbcChatWidget">
     <!-- Floating Toggle Button -->
-    <button id="sfbcChatToggle" type="button" onclick="if(window.sfbcToggleChat){window.sfbcToggleChat();}else{var b=document.getElementById('sfbcChatBox');if(b){b.style.setProperty('display','flex','important');b.classList.add('sfbc-open');}}" aria-label="Toggle AI Guest Assistant" aria-expanded="false" aria-controls="sfbcChatBox" title="Ask Santa Fe AI Concierge">
+    <button id="sfbcChatToggle" type="button" onclick="if(window.sfbcToggleChat){window.sfbcToggleChat();}else{var b=document.getElementById('sfbcChatBox');if(b){b.style.setProperty('display','flex','important');b.classList.add('sfbc-open');}}" aria-label="Toggle AI Guest Assistant" aria-expanded="false" aria-controls="sfbcChatBox" title="Ask Pawi">
         <span id="sfbcIconOpen" style="display:block; width:100%; height:100%; position:relative; pointer-events:none;">
             <img src="<?php echo htmlspecialchars($sfbc_asset_prefix . 'assets/sandy-pet.svg', ENT_QUOTES, 'UTF-8'); ?>" alt="" class="sfbc-pet">
         </span>
@@ -57,10 +57,10 @@ $sfbc_widget_cfg = [
         <div id="sfbcChatHeader">
             <div class="sfbc-header-brand">
                 <div class="sfbc-header-logo-ring">
-                    <img src="<?php echo htmlspecialchars($sfbc_logo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Santa Fe Beach Club" class="sfbc-header-logo-img" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='frontend/assets/logo.jpg';}">
+                    <img src="<?php echo htmlspecialchars($sfbc_logo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Santa Fe Beach Club AI Turtle" class="sfbc-header-logo-img" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='frontend/assets/sandy-pet.svg';}">
                 </div>
                 <div style="min-width:0;">
-                    <strong class="sfbc-header-title">Santa Fe AI Concierge</strong>
+                    <strong class="sfbc-header-title">Pawi</strong>
                     <span id="sfbcHeaderSubtitle" class="sfbc-header-subtitle">Resort Concierge</span>
                 </div>
             </div>
@@ -82,6 +82,10 @@ $sfbc_widget_cfg = [
                         <option value="Arabic" style="color:#0f172a;">العربية (Arabic)</option>
                     </select>
                 </div>
+                <!-- New Chat / Clear Messages Button -->
+                <button id="sfbcNewChatBtn" class="sfbc-header-icon-btn" type="button" onclick="window.sfbcClearChat && window.sfbcClearChat()" aria-label="Start a new chat" title="New Chat / Clear Messages">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none;"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                </button>
                 <!-- Start Real-Time AI Voice Conversation Button -->
                 <button id="sfbcHeaderVoiceBtn" class="sfbc-header-icon-btn sfbc-voice-launch-btn" type="button" onclick="window.sfbcStopDictation && window.sfbcStopDictation(); window.sfbcOpenVoiceMode && window.sfbcOpenVoiceMode(true)" aria-label="Start Voice" title="Start Voice (Live AI Conversation)">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true" style="pointer-events:none;"><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="18" y1="10.5" x2="18" y2="13.5"/></svg>
@@ -294,17 +298,17 @@ $sfbc_widget_cfg = [
             </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-bottom:6px;">
                 <div>
-                    <label style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Check-In Date</label>
+                    <label for="sfbcAvailCin" style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Check-In Date</label>
                     <input type="date" id="sfbcAvailCin" style="width:100%; padding:5px 8px; border:1px solid #86EFAC; border-radius:6px; font-size:12px; background:#fff; color:#0f172a;">
                 </div>
                 <div>
-                    <label style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Check-Out Date</label>
+                    <label for="sfbcAvailCout" style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Check-Out Date</label>
                     <input type="date" id="sfbcAvailCout" style="width:100%; padding:5px 8px; border:1px solid #86EFAC; border-radius:6px; font-size:12px; background:#fff; color:#0f172a;">
                 </div>
             </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-bottom:8px;">
                 <div>
-                    <label style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Total Guests</label>
+                    <label for="sfbcAvailGuests" style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Total Guests</label>
                     <select id="sfbcAvailGuests" style="width:100%; padding:5px 8px; border:1px solid #86EFAC; border-radius:6px; font-size:12px; background:#fff; color:#0f172a;">
                         <option value="1">1 Guest</option>
                         <option value="2" selected>2 Guests</option>
@@ -317,7 +321,7 @@ $sfbc_widget_cfg = [
                     </select>
                 </div>
                 <div>
-                    <label style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Room Preference</label>
+                    <label for="sfbcAvailRoomType" style="font-size:10.5px; font-weight:600; color:#14532D; display:block; margin-bottom:2px;">Room Preference</label>
                     <select id="sfbcAvailRoomType" style="width:100%; padding:5px 8px; border:1px solid #86EFAC; border-radius:6px; font-size:12px; background:#fff; color:#0f172a;">
                         <option value="">All / Any Accommodation</option>
                         <option value="beachview_duplex">Beachview Duplex (₱6,900)</option>
@@ -429,11 +433,11 @@ $sfbc_widget_cfg = [
         <div id="sfbcChatMessages">
             <div style="display:flex; flex-direction:column; align-items:flex-start; width:100%;">
                 <div class="sfbc-bot-label">
-                    <img src="<?php echo htmlspecialchars($sfbc_logo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Santa Fe Beach Club" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='frontend/assets/logo.jpg';}">
-                    <span>Santa Fe Concierge</span>
+                    <img src="<?php echo htmlspecialchars($sfbc_logo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Pawi" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='frontend/assets/sandy-pet.svg';}">
+                    <span>Pawi</span>
                 </div>
                 <div class="sfbc-msg-bubble-model">
-                    Hello! Welcome to <strong>Santa Fe Beach Club</strong>. I can check live room availability &amp; prices, recommend the best accommodation for your group, prepare pre-filled booking links, verify your reservation via OTP, or answer resort questions in <strong>any language</strong> (English, Tagalog, Bisaya, 한국어, 日本語, 中文, Español, Français, Deutsch, and more). How may I assist you today?
+                    Hello! I&rsquo;m <strong>Pawi</strong>, welcome to <strong>Santa Fe Beach Club</strong>. I can check live room availability &amp; prices, recommend the best accommodation for your group, prepare pre-filled booking links, verify your reservation via OTP, or answer resort questions in <strong>any language</strong> (English, Tagalog, Bisaya, 한국어, 日本語, 中文, Español, Français, Deutsch, and more). How may I assist you today?
                 </div>
                 <div class="sfbc-msg-time"><?php echo htmlspecialchars($sfbc_welcome_time, ENT_QUOTES, 'UTF-8'); ?></div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; max-width:100%;">

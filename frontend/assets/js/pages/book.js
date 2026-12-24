@@ -51,6 +51,23 @@ function bkSelectPayment(method) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    var email = document.getElementById('guest-email');
+    var confirmEmail = document.getElementById('guest-email_confirm');
+    if (email && confirmEmail) {
+        function checkEmail() {
+            confirmEmail.setCustomValidity(confirmEmail.value && email.value !== confirmEmail.value
+                ? 'Enter the same email address in both fields.' : '');
+        }
+        email.addEventListener('input', checkEmail);
+        confirmEmail.addEventListener('input', checkEmail);
+    }
+    var photo = document.querySelector('.stay-cover');
+    if (photo) {
+        function useResortPhoto() { photo.src = photo.dataset.fallback; }
+        if (photo.complete && !photo.naturalWidth) useResortPhoto();
+        else photo.addEventListener('error', useResortPhoto, {once: true});
+    }
+
     var category = document.getElementById('discountCategory');
     if (category) {
         var updateDiscount = function() {
@@ -115,6 +132,15 @@ document.addEventListener('DOMContentLoaded', function() {
     if (checkedRadio) {
         bkSelectPayment(checkedRadio.value);
     }
+
+    var navToggle = document.querySelector('.bk-nav-toggle');
+    var checkoutNav = document.getElementById('bk-checkout-nav');
+    if (navToggle && checkoutNav) {
+        navToggle.addEventListener('click', function() {
+            var isOpen = checkoutNav.classList.toggle('is-open');
+            navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+    }
 });
 
 // Require reference / receipt before letting the guest submit
@@ -143,7 +169,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (bankReceiptInput && bankReceiptInput.files.length === 0) {
                 e.preventDefault();
-                SiteDialog.alert('Please upload a screenshot or image of your bank receipt.');
+                var bankReceiptReqErr = document.getElementById('bankReceiptRequiredError');
+                if (bankReceiptReqErr) bankReceiptReqErr.style.display = 'block';
+                bankReceiptInput.style.borderColor = '#E65100';
                 bankReceiptInput.focus();
                 bankReceiptInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
@@ -163,7 +191,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (gcashReceiptInput && gcashReceiptInput.files.length === 0) {
                 e.preventDefault();
-                SiteDialog.alert('Please upload a screenshot of your GCash payment receipt.');
+                var gcashReceiptReqErr = document.getElementById('gcashReceiptRequiredError');
+                if (gcashReceiptReqErr) gcashReceiptReqErr.style.display = 'block';
+                gcashReceiptInput.style.borderColor = '#EF4444';
                 gcashReceiptInput.focus();
                 gcashReceiptInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
@@ -186,6 +216,28 @@ document.addEventListener('DOMContentLoaded', function() {
         gcashRefInput.addEventListener('input', function() {
             if (this.value.trim() !== '') {
                 var err = document.getElementById('gcashRefError');
+                if (err) err.style.display = 'none';
+                this.style.borderColor = '';
+            }
+        });
+    }
+
+    var bankReceiptEl = document.getElementById('bankReceiptInput');
+    if (bankReceiptEl) {
+        bankReceiptEl.addEventListener('change', function() {
+            if (this.files && this.files.length > 0) {
+                var err = document.getElementById('bankReceiptRequiredError');
+                if (err) err.style.display = 'none';
+                this.style.borderColor = '';
+            }
+        });
+    }
+
+    var gcashReceiptEl = document.getElementById('gcashReceiptInput');
+    if (gcashReceiptEl) {
+        gcashReceiptEl.addEventListener('change', function() {
+            if (this.files && this.files.length > 0) {
+                var err = document.getElementById('gcashReceiptRequiredError');
                 if (err) err.style.display = 'none';
                 this.style.borderColor = '';
             }
@@ -329,18 +381,32 @@ function showFileError(input, errorDiv, message) {
     var openEditBtn  = document.getElementById('editRoomBtn');
     var closeEditBtn = document.getElementById('closeEditRoomModal');
     var applyEditBtn = document.getElementById('applyEditRoom');
+    var lastFocusedEditEl = null;
+
+    function openEditModal() {
+        if (!editModal) return;
+        lastFocusedEditEl = document.activeElement;
+        editModal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        if (closeEditBtn && typeof closeEditBtn.focus === 'function') {
+            closeEditBtn.focus();
+        }
+    }
+    function closeEditModal() {
+        if (!editModal || editModal.style.display !== 'flex') return;
+        editModal.style.display = 'none';
+        document.body.style.overflow = '';
+        if (lastFocusedEditEl && typeof lastFocusedEditEl.focus === 'function') {
+            lastFocusedEditEl.focus();
+        }
+        lastFocusedEditEl = null;
+    }
 
     if (openEditBtn && editModal) {
-        openEditBtn.addEventListener('click', function() {
-            editModal.style.display = 'flex';
-            document.body.style.overflow = 'hidden';
-        });
+        openEditBtn.addEventListener('click', openEditModal);
     }
     if (closeEditBtn && editModal) {
-        closeEditBtn.addEventListener('click', function() {
-            editModal.style.display = 'none';
-            document.body.style.overflow = '';
-        });
+        closeEditBtn.addEventListener('click', closeEditModal);
     }
     if (applyEditBtn) {
         applyEditBtn.addEventListener('click', function() {
@@ -370,10 +436,7 @@ function showFileError(input, errorDiv, message) {
 
     if (editModal) {
         editModal.addEventListener('click', function(e) {
-            if (e.target === editModal) {
-                editModal.style.display = 'none';
-                document.body.style.overflow = '';
-            }
+            if (e.target === editModal) closeEditModal();
         });
     }
 
@@ -384,6 +447,7 @@ function showFileError(input, errorDiv, message) {
     var prevMonthBtn = document.getElementById('book-cal-prev');
     var nextMonthBtn = document.getElementById('book-cal-next');
     var applyCalBtn  = document.getElementById('book-cal-apply-btn');
+    var lastFocusedCalEl = null;
 
     var currentYear      = Number(cfg.checkinYear) || new Date().getFullYear();
     var currentMonth     = Number(cfg.checkinMonth) || (new Date().getMonth() + 1);
@@ -396,14 +460,22 @@ function showFileError(input, errorDiv, message) {
 
     function openCal() {
         if (!calModal) return;
+        lastFocusedCalEl = document.activeElement;
         calModal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
+        if (closeCalBtn && typeof closeCalBtn.focus === 'function') {
+            closeCalBtn.focus();
+        }
         loadCalData(currentYear, currentMonth);
     }
     function closeCal() {
-        if (!calModal) return;
+        if (!calModal || calModal.style.display !== 'flex') return;
         calModal.style.display = 'none';
         document.body.style.overflow = '';
+        if (lastFocusedCalEl && typeof lastFocusedCalEl.focus === 'function') {
+            lastFocusedCalEl.focus();
+        }
+        lastFocusedCalEl = null;
     }
 
     if (openCalBtn)  openCalBtn.addEventListener('click', openCal);
@@ -413,6 +485,12 @@ function showFileError(input, errorDiv, message) {
             if (e.target === calModal) closeCal();
         });
     }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Escape') return;
+        if (calModal && calModal.style.display === 'flex') closeCal();
+        if (editModal && editModal.style.display === 'flex') closeEditModal();
+    });
 
     if (prevMonthBtn) {
         prevMonthBtn.addEventListener('click', function() {

@@ -56,7 +56,7 @@ html[data-design=modern] {
     --sf-paper:#fffefa; --sf-bg:#f5f4f2; --sf-ink:#191918; --sf-muted:#62615f;
     --sf-line:#e3e1dd; --sf-shadow:0 4px 12px #201b1308,0 1px 2px #201b1308;
     --sf-gutter:clamp(16px,3.3vw,68px);
-    --sf-font:'Outfit','Segoe UI',sans-serif;
+    --sf-font:'DM Sans','Segoe UI',sans-serif;
     &[data-theme=dark] {
         --sf-paper:#232322; --sf-bg:#151514; --sf-ink:#faf9f6;
         --sf-muted:#c1c0bd; --sf-line:#41413e;

@@ -69,11 +69,9 @@ function sfbc_handle_home_page(mysqli $conn): array {
 
     $stays_catalog = [
         'standard_room' => [
-            'wing'      => 'Garden Wing',
             'title'     => 'Standard Room',
             'anchor'    => 'rooms#room-standard-room',
-            'desc'      => 'A calm sanctuary with cool interiors, garden orientation, and essential coastal comforts for couples or solo travelers.',
-            'tags'      => ['Air Conditioning', 'Garden Views', 'Wi-Fi Access'],
+            'amenities' => ['leaf' => 'Garden view', 'snow' => 'Air conditioning', 'wifi' => 'Wi-Fi'],
             'fallbacks' => [
                 'assets/rooms/standard_room/standard_room_6a6ffef28bdfb.png',
                 'assets/rooms/standard/standard-room-3.png',
@@ -81,33 +79,27 @@ function sfbc_handle_home_page(mysqli $conn): array {
             ],
         ],
         'beachview_duplex' => [
-            'wing'      => 'Two-Level Stay',
             'title'     => 'Beachview Duplex',
             'anchor'    => 'rooms#room-beachview-duplex',
-            'desc'      => 'A generous two-floor coastal residence with a private terrace facing the shoreline and room for family stays.',
-            'tags'      => ['Breakfast Included', 'Private Terrace', 'Beachfront View'],
+            'amenities' => ['waves' => 'Beachfront view', 'terrace' => 'Private terrace', 'cup' => 'Breakfast included'],
             'fallbacks' => [
                 'assets/rooms/beachview_duplex/beachview_duplex_6a6ff822ca283.png',
                 'assets/hero-slide-2.jpg',
             ],
         ],
         'seaview_duplex' => [
-            'wing'      => 'Ocean Horizon',
             'title'     => 'Seaview Duplex',
             'anchor'    => 'rooms#room-seaview-duplex',
-            'desc'      => 'Split-level living overlooking the sea, crafted with an airy lounge nook and direct coastal light.',
-            'tags'      => ['Breakfast Included', 'Reading Lounge', 'Seaview Balcony'],
+            'amenities' => ['terrace' => 'Sea view balcony', 'book' => 'Reading lounge', 'cup' => 'Breakfast included'],
             'fallbacks' => [
                 'assets/hero-slide-3.jpg',
                 'assets/hero-slide-5-hd.webp',
             ],
         ],
         'beach_villa' => [
-            'wing'      => 'Shoreline Signature',
             'title'     => 'Beach Villa',
             'anchor'    => 'rooms#room-beach-villa',
-            'desc'      => 'High-ceiling coastal architecture steps from the sandbar with abundant natural light and a private lounge porch.',
-            'tags'      => ['Breakfast Included', 'Beachfront Lounge', 'Two Queen Beds'],
+            'amenities' => ['waves' => 'Beachfront lounge', 'bed' => 'Two queen beds', 'cup' => 'Breakfast included'],
             'fallbacks' => [
                 'assets/hero-slide-1-hd.png',
                 'assets/hero-slide-6-hd.webp',

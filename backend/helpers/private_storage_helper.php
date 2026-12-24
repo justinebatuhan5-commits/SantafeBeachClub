@@ -246,7 +246,7 @@ function private_storage_delete(string $key, ?mysqli $conn = null): void
 function store_private_receipt(string $temporaryFile, string $filename, ?mysqli $conn = null): bool
 {
     if (!preg_match('~\A[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|pdf)\z~', $filename)) return false;
-    if (!is_file($temporaryFile) || !is_readable($temporaryFile)) return false;
+    if (!is_uploaded_file($temporaryFile) || !is_readable($temporaryFile)) return false;
 
     $bytes = @file_get_contents($temporaryFile);
     $mimeType = 'application/octet-stream';
@@ -257,7 +257,6 @@ function store_private_receipt(string $temporaryFile, string $filename, ?mysqli 
             if (is_string($detected) && $detected !== '') {
                 $mimeType = $detected;
             }
-            finfo_close($finfo);
         }
     }
 

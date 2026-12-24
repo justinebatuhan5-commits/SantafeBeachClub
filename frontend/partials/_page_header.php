@@ -20,6 +20,9 @@ $_ph_recent_notifs     = $_phState['recent_notifs'];
 $_ph_context           = $_phState['context'];
 $_ph_portal_badge      = $_phState['portal_badge'];
 ?>
+<?php if (empty($GLOBALS['sfbc_csrf_meta_emitted']) && $_ph_csrf_token !== ''): $GLOBALS['sfbc_csrf_meta_emitted'] = true; ?>
+<meta name="csrf-token" content="<?php echo htmlspecialchars($_ph_csrf_token, ENT_QUOTES, 'UTF-8'); ?>">
+<?php endif; ?>
 <link rel="stylesheet" href="<?php echo $base_url ?? ''; ?>assets/css/tailwind.css?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/css/tailwind.css'); ?>">
 <link rel="stylesheet" href="<?php echo $base_url ?? ''; ?>assets/css/page-transitions.css?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/css/page-transitions.css'); ?>">
 <link rel="stylesheet" href="<?php echo $base_url ?? ''; ?>assets/css/components/page-header.css?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/css/components/page-header.css'); ?>">

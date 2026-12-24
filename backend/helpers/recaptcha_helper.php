@@ -64,7 +64,6 @@ function recaptcha_verify(string $token, string $action = '', bool $strict = fal
             CURLOPT_SSL_VERIFYHOST => $strict ? 2 : 0,
         ]);
         $raw = curl_exec($ch);
-        curl_close($ch);
     }
 
     if ($raw === false) {

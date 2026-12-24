@@ -32,7 +32,7 @@ $statusClasses = [
             <div class="res-filter-left">
                 <div class="search-wrapper res-search-wrapper">
                     <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="text" placeholder="Search guests, rooms…" class="search-input res-search-input" id="reservationSearch">
+                    <input type="text" placeholder="Search guests, rooms…" aria-label="Search guests, rooms" class="search-input res-search-input" id="reservationSearch">
                 </div>
                 <div class="res-status-pills" role="navigation" aria-label="Quick status filter">
                     <a href="admin_reservations" class="res-status-pill<?php echo $selectedStatus === '' ? ' is-active' : ''; ?>">

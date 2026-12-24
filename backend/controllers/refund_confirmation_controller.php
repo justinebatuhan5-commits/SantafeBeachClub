@@ -59,10 +59,10 @@ function sfbc_handle_refund_confirmation_page(mysqli $conn): array
                     $notification->execute();
                     $notification->close();
 
+                    log_activity($conn, 'Guest', 'Manual Refund Receipt Confirmed', 'Guest confirmed receipt for refund request #' . $refund['refund_request_id'] . '.');
                     $conn->commit();
                     $confirmed = true;
                     unset($_SESSION['refund_confirmation_token']);
-                    log_activity($conn, 'Guest', 'Manual Refund Receipt Confirmed', 'Guest confirmed receipt for refund request #' . $refund['refund_request_id'] . '.');
                 } catch (Throwable $e) {
                     $conn->rollback();
                     $error = $e->getMessage();

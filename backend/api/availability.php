@@ -37,12 +37,17 @@ try {
         $endOfMonth = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
 
         // Fetch physical rooms for this filter to compute availability and daily rates
-        $roomWhere = "status <> 'maintenance'";
         if ($roomType !== 'any') {
-            $roomWhere .= " AND type = '" . $conn->real_escape_string($roomType) . "'";
+            $roomsStmt = $conn->prepare("SELECT id, type, price_per_night FROM rooms WHERE status <> 'maintenance' AND type = ?");
+            $roomsStmt->bind_param('s', $roomType);
+            $roomsStmt->execute();
+            $roomsRes = $roomsStmt->get_result();
+            $matchingRooms = $roomsRes ? $roomsRes->fetch_all(MYSQLI_ASSOC) : [];
+            $roomsStmt->close();
+        } else {
+            $roomsRes = $conn->query("SELECT id, type, price_per_night FROM rooms WHERE status <> 'maintenance'");
+            $matchingRooms = $roomsRes ? $roomsRes->fetch_all(MYSQLI_ASSOC) : [];
         }
-        $roomsRes = $conn->query("SELECT id, type, price_per_night FROM rooms WHERE {$roomWhere}");
-        $matchingRooms = $roomsRes ? $roomsRes->fetch_all(MYSQLI_ASSOC) : [];
         $totalRoomCap = count($matchingRooms);
 
         $roomIdToType = [];
@@ -83,14 +88,43 @@ try {
             $activeRules = [];
         }
 
-        // Fetch overlapping active bookings
-        $bWhere = "status NOT IN ('Cancelled', 'Checked Out') AND check_in <= '{$endOfMonth}' AND check_out >= '{$startOfMonth}'";
+        // Fetch overlapping active bookings (aligned with booking_service.php status filters, excluding maintenance rooms)
         if ($roomType !== 'any') {
-            $safeTypeEsc = $conn->real_escape_string($roomType);
-            $bWhere .= " AND (room_id IN (SELECT id FROM rooms WHERE type = '{$safeTypeEsc}') OR LOWER(accommodation_name) LIKE '%{$safeTypeEsc}%')";
+            $likePattern = '%' . strtolower($roomType) . '%';
+            $bStmt = $conn->prepare("
+                SELECT b.room_id, b.room_type_id, b.accommodation_name, b.check_in, b.check_out
+                FROM bookings b
+                LEFT JOIN rooms r ON r.id = b.room_id
+                WHERE LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'checked out')
+                  AND LOWER(COALESCE(b.status, '')) IN ('confirmed', 'checked in', 'pending payment', 'pending')
+                  AND b.check_in <= ?
+                  AND b.check_out > ?
+                  AND (
+                      (b.room_id IS NOT NULL AND r.type = ? AND r.status <> 'maintenance')
+                      OR (b.room_id IS NULL AND (
+                          b.room_type_id IN (SELECT id FROM room_types WHERE name = ?)
+                          OR LOWER(COALESCE(b.accommodation_name, '')) LIKE ?
+                      ))
+                  )
+            ");
+            $bStmt->bind_param('sssss', $endOfMonth, $startOfMonth, $roomType, $roomType, $likePattern);
+        } else {
+            $bStmt = $conn->prepare("
+                SELECT b.room_id, b.room_type_id, b.accommodation_name, b.check_in, b.check_out
+                FROM bookings b
+                LEFT JOIN rooms r ON r.id = b.room_id
+                WHERE LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'canceled', 'checked out')
+                  AND LOWER(COALESCE(b.status, '')) IN ('confirmed', 'checked in', 'pending payment', 'pending')
+                  AND b.check_in <= ?
+                  AND b.check_out > ?
+                  AND (b.room_id IS NULL OR r.status <> 'maintenance')
+            ");
+            $bStmt->bind_param('ss', $endOfMonth, $startOfMonth);
         }
-        $bRes = $conn->query("SELECT room_id, room_type_id, accommodation_name, check_in, check_out FROM bookings WHERE {$bWhere}");
+        $bStmt->execute();
+        $bRes = $bStmt->get_result();
         $activeBookings = $bRes ? $bRes->fetch_all(MYSQLI_ASSOC) : [];
+        $bStmt->close();
 
         $todayStr = date('Y-m-d');
         $daysData = [];

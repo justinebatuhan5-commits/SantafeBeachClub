@@ -58,7 +58,7 @@
     box-shadow: 0 28px 70px -18px rgba(15, 23, 42, 0.32), 0 2px 6px rgba(15, 23, 42, 0.08);
     position: relative;
     text-align: left;
-    font-family: var(--sf-font, 'Outfit', sans-serif);
+    font-family: var(--sf-font, 'DM Sans', sans-serif);
     animation: qrSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

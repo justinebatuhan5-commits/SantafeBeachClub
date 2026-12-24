@@ -39,6 +39,12 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
         ', [(int)$booking['id']])->get_result()->fetch_assoc();
 
         $financial = sf_booking_financials($conn, (int)$booking['id']);
+        if (!$financial || strcasecmp((string)$financial['guest_email'], (string)$booking['guest_email']) !== 0) {
+            clear_guest_booking();
+            header('Location: my_booking');
+            exit;
+        }
+        $booking['cancellation_reason'] = $financial['cancellation_reason'] ?? null;
         $verifiedPaid = $financial['amount_paid'] ?? 0;
         $awaitingVerification = (bool)pm_query($conn, "SELECT 1 FROM payments WHERE booking_id=? AND status='pending' AND payment_method IN ('Bank Deposit','GCash QR','GCash (Manual QR)') LIMIT 1", [(int)$booking['id']])->get_result()->fetch_row();
 
@@ -62,7 +68,6 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
     $pay_status = 'pending';
     $pay_style = [];
     $checkin_url = '';
-    $cancel_url = '';
     $qr_data_uri = '';
     $balanceDeadline = '';
     $cancel_policy = [];
@@ -129,7 +134,6 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
                   . '://' . $_SERVER['HTTP_HOST']
                   . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
         $checkin_url = $base_url . '/checkin?ref=' . urlencode($booking['booking_ref']) . '&token=' . urlencode($financial['checkin_token'] ?? '');
-        $cancel_url  = $booking['cancel_url'] ?? ($base_url . '/cancel_booking?token=' . urlencode($booking['cancellation_token'] ?? ''));
 
         $qr_data_uri = sf_checkin_pass($financial, $checkin_url);
         $balanceDeadline = sf_balance_deadline_label($conn, $financial);
@@ -145,7 +149,8 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
         $cancel_policy_name = $cancel_policy['policy_name'];
         $cancel_window_label = $cancel_policy['window_label'];
 
-        $can_cancel = in_array($bk_status, ['Pending Payment', 'Pending', 'Confirmed']) && !$is_cancellation_expired;
+        $can_cancel = in_array($bk_status, ['Pending Payment', 'Pending', 'Confirmed'])
+            && !$is_cancellation_expired && !empty($financial['cancellation_token']);
 
         // Authoritative guest refund summary, eligibility, financial totals, and timeline
         $refund_summary = sf_refund_get_booking_portal_summary($conn, $policy_subject);
@@ -189,7 +194,6 @@ function sfbc_handle_my_booking_page(mysqli $conn): array {
         'pay_status',
         'pay_style',
         'checkin_url',
-        'cancel_url',
         'qr_data_uri',
         'balanceDeadline',
         'cancel_policy',

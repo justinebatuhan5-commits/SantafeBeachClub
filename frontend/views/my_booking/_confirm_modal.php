@@ -1,5 +1,5 @@
 <!-- Custom Confirmation Modal -->
-<div id="sfbc-confirm-overlay" style="
+<div id="sfbc-confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="sfbc-confirm-title" style="
     display:none; position:fixed; inset:0;
     background:rgba(0,0,0,0.55);
     backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
@@ -15,8 +15,8 @@
         <h3 id="sfbc-confirm-title" style="margin:0 0 8px;font-size:18px;font-weight:800;color:#111827;"></h3>
         <p id="sfbc-confirm-message" style="margin:0 0 24px;font-size:14px;color:#6B7280;line-height:1.6;"></p>
         <div style="display:flex;gap:12px;">
-            <button id="sfbc-confirm-cancel" style="flex:1;padding:12px;background:#F3F4F6;color:#374151;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">Keep Booking</button>
-            <button id="sfbc-confirm-ok" style="flex:1;padding:12px;background:#DC2626;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">Yes, Cancel</button>
+            <button type="button" id="sfbc-confirm-cancel" style="flex:1;padding:12px;background:#F3F4F6;color:#374151;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">Keep Booking</button>
+            <button type="button" id="sfbc-confirm-ok" style="flex:1;padding:12px;background:#DC2626;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">Yes, Cancel</button>
         </div>
     </div>
 </div>

@@ -158,7 +158,7 @@ if (!function_exists('sfbc_handle_book_page')) {
         }
 
         $frontendRoot = dirname(__DIR__, 2) . '/frontend';
-        $allowed_room_types = ['beachview_duplex', 'seaview_duplex', 'beach_villa', 'standard_room', 'standard_king'];
+        $allowed_room_types = ['beachview_duplex', 'seaview_duplex', 'beach_villa', 'standard_room', 'standard_king', 'cottage', 'villa'];
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' && (isset($_GET['rebook']) && $_GET['rebook'] === '1')) {
             $rebook_session_fields = [
@@ -304,6 +304,8 @@ if (!function_exists('sfbc_handle_book_page')) {
             'beach_villa'      => 'BEACH VILLA',
             'standard_room'    => 'STANDARD ROOM',
             'standard_king'    => 'STANDARD FAMILY ROOM',
+            'cottage'          => 'BEACH COTTAGE',
+            'villa'            => 'LUXURY VILLA',
         ];
         $accommodation_name = $room_names[$room_type] ?? 'STANDARD ROOM';
         if ($selectedRoomId && $step <= 3) {
@@ -389,7 +391,7 @@ if (!function_exists('sfbc_handle_book_page')) {
         $has_breakfast = !empty($breakfast_included_types[$room_type]);
 
         $room_type_id   = 0;
-        $room_type_stmt = $conn->prepare("SELECT id FROM room_types WHERE name = ? LIMIT 1");
+        $room_type_stmt = $conn->prepare("SELECT id, image_url FROM room_types WHERE name = ? LIMIT 1");
         $room_type_stmt->bind_param("s", $room_type);
         $room_type_stmt->execute();
         $room_type_result = $room_type_stmt->get_result();
@@ -898,6 +900,7 @@ if (!function_exists('sfbc_handle_book_page')) {
             'checkout_fmt'           => $checkout_fmt,
             'accommodation_name'     => $accommodation_name,
             'room_type'              => $room_type,
+            'room_photo'             => $room_type_row['image_url'] ?? '',
             'nights'                 => $nights,
             'guests'                 => $guests,
             'guests_total'           => $guests_total,

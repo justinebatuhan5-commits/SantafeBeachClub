@@ -137,7 +137,10 @@
             method: 'POST',
             body: formData
         })
-            .then(res => res.json())
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
             .then(data => {
                 if (data.success) {
                     window.location.reload();
@@ -163,7 +166,10 @@
             method: 'POST',
             body: formData
         })
-            .then(res => res.json())
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
             .then(data => {
                 if (data.success) {
                     const row = document.getElementById(rowId);

@@ -104,6 +104,12 @@ if ($action === 'stream') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verify_csrf_token()) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid or expired CSRF token.']);
+        exit;
+    }
+
     if ($action === 'mark_read' && isset($_POST['id'])) {
         $id = (int)$_POST['id'];
         $stmt = $conn->prepare("UPDATE notifications SET is_read = 1 WHERE id = ?");

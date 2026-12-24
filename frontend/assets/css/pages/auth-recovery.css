@@ -14,7 +14,7 @@
 }
 
 body {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     background: var(--bg-night);
     color: var(--text-primary);
     min-height: 100vh;
@@ -132,7 +132,7 @@ body.recovery-forgot .input-block {
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 12px;
     color: #fff;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 15px;
     transition: all 0.25s;
     outline: none;
@@ -212,7 +212,7 @@ body.recovery-forgot .input-box input {
     border: none;
     border-radius: 12px;
     color: #fff;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 15px;
     font-weight: 600;
     cursor: pointer;

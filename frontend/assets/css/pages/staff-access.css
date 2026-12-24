@@ -7,7 +7,7 @@ html[data-design=modern] {
         --access-muted:#c8c7c3;--access-edge:#484844;color-scheme:dark;
     }
     & body {
-        background:var(--access-bg);color:var(--access-text);font-family:Outfit,'Segoe UI',sans-serif;
+        background:var(--access-bg);color:var(--access-text);font-family:'DM Sans','Segoe UI',sans-serif;
         --text-primary:var(--access-text);--text-muted:var(--access-muted);
     }
     & .bg-overlay {background:linear-gradient(100deg,#10100feb,#14141280)}

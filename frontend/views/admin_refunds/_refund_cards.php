@@ -203,7 +203,7 @@ $refund_methods      = $pageData['refundMethods'];
                         </div>
                         <?php if ($is_admin_user && $itIsPayMongo && $refund_methods['paymongo'] && in_array($refund['status'], ['approved', 'processing', 'partially_refunded', 'failed'], true)): ?>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                                <?php if ($itStatus === 'pending'): ?>
+                                <?php if ($itStatus === 'pending' && empty($it['reconciliation_required'])): ?>
                                     <button type="button" class="btn-process" style="padding:5px 10px;font-size:12px;" data-action="process-paymongo" data-id="<?php echo $refundId; ?>" data-item-id="<?php echo $itId; ?>">Record PayMongo Refund</button>
                                 <?php elseif ($itStatus === 'processing' || !empty($it['reconciliation_required'])): ?>
                                     <button type="button" class="btn-process" style="padding:5px 10px;font-size:12px;" data-action="sync-paymongo" data-id="<?php echo $refundId; ?>" data-item-id="<?php echo $itId; ?>">Verify PayMongo Status</button>
@@ -262,9 +262,11 @@ $refund_methods      = $pageData['refundMethods'];
                             <button class="btn-approve" type="button" data-action="open-refund-link-modal" data-id="<?php echo $refundId; ?>" data-guest="<?php echo $guestNameEsc; ?>" data-email="<?php echo $guestEmailEsc; ?>">
                                 Email Refund Link
                             </button>
+                            <?php if (empty($items)): ?>
                             <button class="btn-process" type="button" data-action="process-paymongo" data-id="<?php echo $refundId; ?>">
                                 Record PayMongo Refund
                             </button>
+                            <?php endif; ?>
                             <a class="btn-process" href="https://dashboard.paymongo.com/login" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
                                 Open PayMongo Dashboard
@@ -301,9 +303,11 @@ $refund_methods      = $pageData['refundMethods'];
                         <button class="btn-approve" type="button" data-action="open-refund-link-modal" data-id="<?php echo $refundId; ?>" data-guest="<?php echo $guestNameEsc; ?>" data-email="<?php echo $guestEmailEsc; ?>">
                             Email Refund Link
                         </button>
+                        <?php if (empty($items)): ?>
                         <button class="btn-process" type="button" data-action="sync-paymongo" data-id="<?php echo $refundId; ?>">
                             Verify PayMongo Status
                         </button>
+                        <?php endif; ?>
                     <?php else: ?>
                         <span style="font-size:12px;color:#92400e;font-weight:700">PayMongo refunds are disabled.</span>
                     <?php endif; ?>

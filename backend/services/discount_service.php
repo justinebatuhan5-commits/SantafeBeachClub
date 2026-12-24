@@ -220,6 +220,38 @@ function discount_start_payment(mysqli $db, int $id, string $method, string $ref
     }
     // Schema DDL must precede the transaction.
     pm_checkout_schema($db);
+    $sid = null;
+    $url = null;
+    $due = 0;
+    if ($method === 'PayMongo Online') {
+        $db->begin_transaction();
+        try {
+            $d = discount_locked($db, $id);
+            if (!in_array($d['state'], ['Awaiting Deposit','Confirmed'], true)) throw new RuntimeException('Payment is available only after approval or acceptance of the regular price.');
+            $existing = pm_query($db, "SELECT x.checkout_url FROM discount_payments x JOIN payments p ON p.id=x.payment_id WHERE x.booking_id=? AND p.status='pending' LIMIT 1", [$id])->get_result()->fetch_assoc();
+            if ($existing) {
+                if ($existing['checkout_url']) { $db->commit(); return $existing['checkout_url']; }
+                throw new RuntimeException('A payment is already pending. Contact reception before starting another payment.');
+            }
+            $due = discount_due($db, $d);
+            if ($due <= 0) throw new RuntimeException('No payment is due.');
+            $purpose = $d['state'] === 'Confirmed' ? 'balance' : 'deposit';
+            $return = discount_link($d);
+            $label = $purpose === 'deposit' && $due === (int)$d['total_centavos'] ? 'Full payment' : ucfirst($purpose);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollback();
+            throw $e;
+        }
+
+        require_once __DIR__ . '/paymongo.php';
+        $result = PayMongoService::createCheckoutSession($due/100, $label . ' for REF-' . $id, $id,$d['guest_name'],$d['guest_email'],$d['guest_phone'] ?? '',$return,$return,$label . ' — Santa Fe Beach Club');
+        if (empty($result['success'])) throw new RuntimeException('Could not create checkout. Please try again later.');
+        $sid = $result['session_id'];
+        if (!preg_match('/^cs_[A-Za-z0-9]+$/D', $sid)) throw new RuntimeException('Invalid checkout response.');
+        $url = $result['checkout_url'];
+    }
+
     $db->begin_transaction();
     try {
         $d = discount_locked($db, $id);
@@ -229,23 +261,18 @@ function discount_start_payment(mysqli $db, int $id, string $method, string $ref
             if ($existing['checkout_url'] && $method === 'PayMongo Online') { $db->commit(); return $existing['checkout_url']; }
             throw new RuntimeException('A payment is already pending. Contact reception before starting another payment.');
         }
-        $due = discount_due($db, $d);
-        if ($due <= 0) throw new RuntimeException('No payment is due.');
+        $currentDue = discount_due($db, $d);
+        if ($currentDue <= 0) throw new RuntimeException('No payment is due.');
+        if ($method === 'PayMongo Online' && $currentDue !== $due) {
+            throw new RuntimeException('Amount due changed while preparing checkout. Please try again.');
+        }
+        $due = $currentDue;
         pm_query($db, "INSERT INTO payments (booking_id,guest_name,guest_email,amount,payment_method,transaction_id,status,receipt_url) VALUES (?,?,?,?,?,?,'pending',?)", [$id,$d['guest_name'],$d['guest_email'],$due/100,$method,$reference,$receipt ? 'storage/receipts/' . $receipt : null]);
         $pid = (int)$db->insert_id;
         $purpose = $d['state'] === 'Confirmed' ? 'balance' : 'deposit';
         $refKey = $method === 'PayMongo Online' ? null : hash('sha256', $method . ':' . strtolower(preg_replace('/\s+/', '', $reference)));
         pm_query($db, 'INSERT INTO discount_payments (payment_id,booking_id,purpose,reference_key) VALUES (?,?,?,?)', [$pid,$id,$purpose,$refKey]);
-        $url = null;
         if ($method === 'PayMongo Online') {
-            require_once __DIR__ . '/paymongo.php';
-            $return = discount_link($d);
-            $label = $purpose === 'deposit' && $due === (int)$d['total_centavos'] ? 'Full payment' : ucfirst($purpose);
-            $result = PayMongoService::createCheckoutSession($due/100, $label . ' for REF-' . $id, $id,$d['guest_name'],$d['guest_email'],$d['guest_phone'] ?? '',$return,$return,$label . ' — Santa Fe Beach Club');
-            if (empty($result['success'])) throw new RuntimeException('Could not create checkout. Please try again later.');
-            $sid = $result['session_id'];
-            if (!preg_match('/^cs_[A-Za-z0-9]+$/D', $sid)) throw new RuntimeException('Invalid checkout response.');
-            $url = $result['checkout_url'];
             pm_query($db, "INSERT INTO paymongo_checkouts (session_id,payment_id,booking_id,amount_centavos,currency) VALUES (?,?,?,?,'PHP')", [$sid,$pid,$id,$due]);
             pm_query($db, 'UPDATE payments SET transaction_id=? WHERE id=?', [$sid,$pid]);
             pm_query($db, 'UPDATE discount_payments SET checkout_url=? WHERE payment_id=?', [$url,$pid]);

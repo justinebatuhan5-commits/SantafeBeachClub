@@ -1,6 +1,6 @@
 <div class="card">
     <h1>Complete your booking payment</h1>
-    <?php if ($error): ?><div class="notice error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="notice error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <?php if ($booking): ?>
         <div class="row"><span>Booking</span><strong>REF-<?= str_pad((string)$booking['id'], 3, '0', STR_PAD_LEFT) ?></strong></div>
         <div class="row"><span>Guest</span><strong><?= htmlspecialchars($booking['guest_name']) ?></strong></div>

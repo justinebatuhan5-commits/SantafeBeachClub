@@ -288,7 +288,7 @@ header.page-header[data-role] .page-header-left {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -319,7 +319,7 @@ header.page-header[data-role] .page-header-left {
 }
 
 header.page-header[data-role] .page-header-title {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: clamp(17.5px, 1.35vw, 20.5px);
     font-weight: 800;
     color: var(--text-main, #0F172A);
@@ -576,7 +576,7 @@ header.page-header[data-role] .header-user-menu {
     border: 1px solid var(--border, #E2E8F0);
     border-radius: 999px;
     cursor: pointer;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }

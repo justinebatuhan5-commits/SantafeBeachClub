@@ -15,8 +15,18 @@ require_once __DIR__ . '/admin_session_helper.php';
 function require_api_auth(mysqli $conn, ?string $requiredRole = null): void {
     handle_cors();
 
-    // Check if session is authenticated
-    $isAuthenticated = isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true;
+    // Check if session is authenticated and not remotely revoked
+    $isAuthenticated = false;
+    $userRole = 'guest';
+    if (isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
+        if (admin_session_validate($conn)) {
+            $isAuthenticated = true;
+            $userRole = $_SESSION['admin_role'] ?? 'guest';
+        } else {
+            session_unset();
+            session_destroy();
+        }
+    }
     
     // Also allow Bearer token if present (for server-to-server or API integration)
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
@@ -30,8 +40,7 @@ function require_api_auth(mysqli $conn, ?string $requiredRole = null): void {
                 $res = $stmt->get_result()->fetch_assoc();
                 if ($res && !empty($res['setting_value']) && hash_equals($res['setting_value'], $token)) {
                     $isAuthenticated = true;
-                    $_SESSION['admin_username'] = 'api_client';
-                    $_SESSION['admin_role'] = 'admin';
+                    $userRole = 'admin';
                 }
                 $stmt->close();
             }
@@ -51,7 +60,6 @@ function require_api_auth(mysqli $conn, ?string $requiredRole = null): void {
 
     // Role check if specified
     if ($requiredRole !== null) {
-        $userRole = $_SESSION['admin_role'] ?? 'guest';
         if ($userRole !== $requiredRole && $userRole !== 'admin') {
             http_response_code(403);
             header('Content-Type: application/json; charset=utf-8');

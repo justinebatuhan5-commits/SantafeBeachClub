@@ -5,14 +5,14 @@ body {
     --guest-sand: var(--color-white, #FAF4ED);
     --paper: #FFFDF9;
     --guest-border: #E6DDD3;
-    --display: Georgia, 'Times New Roman', serif;
+    --display: 'Fraunces', Georgia, serif;
     --dock-edge: max(14px, env(safe-area-inset-bottom));
 }
 body.guest-phone, body.booking-flow-page {
     background: var(--paper);
     color: var(--ink);
 }
-body.guest-phone { padding-bottom: calc(86px + var(--dock-edge)); }
+body.guest-phone { padding-bottom: 0; }
 body.rooms-page.guest-phone {
     --rooms-primary: var(--guest-primary);
     --rooms-avail: var(--color-primary-dark);
@@ -63,7 +63,7 @@ html:has(.guest-phone) { scroll-padding-bottom: 105px; }
     border-radius: 20px;
     color: #655448;
     background: transparent;
-    font: 500 12px/1.15 Outfit, system-ui, sans-serif;
+    font: 500 12px/1.15 'DM Sans', system-ui, sans-serif;
     text-decoration: none;
     transition: color .2s, transform .2s;
 }
@@ -130,7 +130,7 @@ html:has(.stay-menu[open]) { overflow: hidden; }
     color: var(--ink);
     border: 1px solid transparent;
     border-radius: 16px;
-    font: 500 14px/1.15 Outfit, system-ui, sans-serif;
+    font: 500 14px/1.15 'DM Sans', system-ui, sans-serif;
     text-decoration: none;
     text-align: center;
 }
@@ -157,25 +157,23 @@ html:has(.stay-menu[open]) { overflow: hidden; }
 }
 .has-mobile-bar .stay-dock, .body-modal-open .stay-dock,
 .guest-phone:has(.sfbc-open, input:focus, textarea:focus) .stay-dock { display: none; }
-html body.guest-phone #sfbcChatWidget:not(.is-chat-open) {
-    bottom: calc(94px + var(--dock-edge)) !important;
-    right: 8px !important;
-}
-html body.guest-phone #sfbcChatToggle { width: 46px !important; height: 46px !important; }
-/* Keep chat away from the search form, gallery, room selectors and payment controls. */
-html body.home-page.guest-phone #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle,
-html body.gallery-page.guest-phone #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle,
-html body.rooms-page.guest-phone #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle,
-html body.booking-flow-page #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle {
-    position: fixed !important;
-    top: 14px !important;
-    right: 16px !important;
-    width: 44px !important;
-    height: 44px !important;
-}
-html body.booking-flow-page #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle {
-    top: 6px !important;
-    right: 12px !important;
+@media (max-width: 767px) {
+    html body.guest-phone #sfbcChatWidget:not(.is-chat-open) {
+        bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+        right: 14px !important;
+    }
+    html body.guest-phone #sfbcChatToggle { width: 46px !important; height: 46px !important; }
+    html body.home-page.guest-phone #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle,
+    html body.gallery-page.guest-phone #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle,
+    html body.rooms-page.guest-phone #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle,
+    html body.booking-flow-page #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle {
+        position: fixed !important;
+        top: auto !important;
+        bottom: calc(18px + env(safe-area-inset-bottom)) !important;
+        right: 14px !important;
+        width: 44px !important;
+        height: 44px !important;
+    }
 }
 @media (max-width: 389px) {
     body.rooms-page.guest-phone .site-navbar .logo-brand-name { font-size: 13px; max-width: calc(100vw - 148px); white-space: normal; }
@@ -183,13 +181,16 @@ html body.booking-flow-page #sfbcChatWidget:not(.is-chat-open) #sfbcChatToggle {
 body.body-modal-open #sfbcChatWidget:not(.is-chat-open) { visibility: hidden; }
 
 body.guest-phone .site-navbar.is-scrolled, body.rooms-page.guest-phone .site-navbar {
-    background: var(--paper) !important;
-    box-shadow: none !important;
-    border: 0 !important;
+    background: rgba(255, 253, 249, 0.96) !important;
+    border: 1px solid rgba(138, 90, 58, 0.16) !important;
+    box-shadow: 0 8px 24px rgba(43, 36, 32, 0.08) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
 }
 body.rooms-page.guest-phone .site-navbar .logo-brand-name,
 body.guest-phone .site-navbar.is-scrolled .logo-brand-name { color: var(--ink) !important; text-shadow: none; }
-body.guest-phone .site-navbar :is(.navbar-actions, #siteNavigation) { display: none !important; }
+body.guest-phone .site-navbar .navbar-actions { display: flex !important; margin-left: auto; }
+body.guest-phone .site-navbar .navbar-toggle { display: inline-flex !important; }
 
 /* Keep desktop editorial hero & floating search card design on mobile */
 .guest-phone .rooms-hero, .guest-phone .rooms-section-intro p {
@@ -352,7 +353,7 @@ body.rooms-page.guest-phone .be-field--type { grid-column: 1/-1; }
     border-radius: 15px;
     background: var(--guest-sand);
     color: var(--ink);
-    font: 500 12px/1.2 Outfit, system-ui, sans-serif;
+    font: 500 12px/1.2 'DM Sans', system-ui, sans-serif;
 }
 .guest-phone .room-modal-dialog { background: var(--paper); border-radius: 22px; }
 .guest-phone .room-modal-header { padding: 14px 16px; }

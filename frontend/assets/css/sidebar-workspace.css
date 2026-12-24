@@ -129,7 +129,7 @@ html.sbc-sidebar-docked #appSidebar .sidebar-logo::before {
 }
 
 .workspace-brand-name {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 18px;
     font-weight: 800;
     letter-spacing: -0.4px;
@@ -138,7 +138,7 @@ html.sbc-sidebar-docked #appSidebar .sidebar-logo::before {
 }
 
 .workspace-brand-sub {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: 1.3px;
@@ -211,7 +211,7 @@ html.sbc-sidebar-docked #appSidebar .sidebar-logo::before {
     padding: 0;
     font-size: 13px;
     font-weight: 500;
-    font-family: var(--font-body, 'Plus Jakarta Sans', sans-serif);
+    font-family: var(--font-body, 'DM Sans', sans-serif);
     outline: none;
 }
 
@@ -278,7 +278,7 @@ html.sbc-sidebar-docked #appSidebar .sidebar-logo::before {
 #appSidebar .sidebar-section-label {
     margin: 16px 10px 6px;
     padding: 0;
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -319,7 +319,7 @@ html.sbc-sidebar-docked #appSidebar .sidebar-logo::before {
     min-height: 40px;
     border-radius: 10px;
     color: var(--sb-text) !important;
-    font-family: var(--font-body, 'Plus Jakarta Sans', sans-serif);
+    font-family: var(--font-body, 'DM Sans', sans-serif);
     font-size: 13.5px;
     font-weight: 500;
     text-decoration: none;
@@ -380,6 +380,9 @@ html.sbc-sidebar-docked #appSidebar .sidebar-logo::before {
 
 /* QR Scanner Quick Utility Row */
 #appSidebar .sidebar-link-action {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
     margin-top: 4px;
     gap: 9px;
     padding: 8px 10px;

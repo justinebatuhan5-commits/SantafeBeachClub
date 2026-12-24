@@ -144,17 +144,35 @@ function sf_refund_assert_transition(string $fromStatus, string $toStatus): void
 function sf_refund_status_label(string $status): string
 {
     return match ($status) {
-        'requested'              => 'Pending Review',
-        'approved'               => 'Approved',
-        'rejected'               => 'Rejected',
-        'awaiting_guest_details' => 'Awaiting GCash Details',
-        'details_submitted'      => 'GCash Details Submitted',
+        'requested'              => 'Under review',
+        'approved'               => 'Approved, awaiting payout',
+        'rejected'               => 'Not approved',
+        'awaiting_guest_details' => 'Action needed',
+        'details_submitted'      => 'Approved, awaiting payout',
         'processing'             => 'Processing',
         'partially_refunded'     => 'Partially Refunded',
-        'failed'                 => 'Failed',
-        'completed'              => 'Completed',
+        'failed'                 => 'Delayed / failed',
+        'completed'              => 'Refund sent',
         default                  => ucfirst(str_replace('_', ' ', $status)),
     };
+}
+
+// A stale parent row must not report a sent refund during provider reconciliation.
+function sf_refund_guest_status(array $request): string
+{
+    $status = (string)$request['status'];
+    if ($status !== 'completed') {
+        return $status;
+    }
+    if (!empty($request['reconciliation_required']) || in_array($request['paymongo_status'] ?? '', ['pending', 'processing'], true)) {
+        return 'processing';
+    }
+    foreach ($request['items'] ?? [] as $item) {
+        if ($item['status'] !== 'completed' || in_array($item['provider_status'] ?? '', ['pending', 'processing'], true)) {
+            return 'processing';
+        }
+    }
+    return 'completed';
 }
 
 function sf_refund_mask_mobile(?string $mobile): string
@@ -506,6 +524,64 @@ function sf_refund_send_notification_once(
     return ['success' => $ok, 'skipped' => false, 'error' => $err];
 }
 
+function sf_refund_guest_matches(array $booking, array $guest): bool
+{
+    return (int)$booking['id'] === (int)($guest['id'] ?? 0)
+        && !empty($guest['guest_email'])
+        && strcasecmp((string)$booking['guest_email'], $guest['guest_email']) === 0
+        && !empty($guest['cancellation_token'])
+        && hash_equals((string)$booking['cancellation_token'], $guest['cancellation_token']);
+}
+
+// Use the same decision on display and under lock. Exclude the ticking countdown.
+function sf_refund_guest_review(array $booking, array $breakdown, array $settings, array $caps): array
+{
+    $cancel = in_array($booking['status'], ['Pending Payment', 'Pending', 'Confirmed'], true);
+    $policy = $breakdown['policy'];
+    $methods = [
+        'original_source' => !$breakdown['has_paymongo'] || $settings['paymongo'],
+        'manual_gcash' => $caps['preferred_method_col'] && $settings['manual_gcash'] && $breakdown['manual_gcash_allowed'],
+    ];
+    $refund = $breakdown['eligible_refund_centavos'] > 0 && in_array(true, $methods, true);
+    $allowed = $cancel ? !$policy['is_expired'] : ($booking['status'] === 'Cancelled' && $refund);
+    $fingerprint = hash('sha256', serialize([
+        (int)$booking['id'], $booking['status'], $booking['accommodation_name'], $booking['check_in'], $booking['check_out'],
+        $booking['cancelled_at'] ?? null, $policy['deadline_datetime'], $breakdown['refund_percentage'],
+        $breakdown['payments'], $breakdown['previously_refunded_centavos'], $breakdown['refund_fee_centavos'],
+        $breakdown['eligible_refund_centavos'], $methods, $allowed, $refund,
+    ]));
+    return compact('cancel', 'refund', 'allowed', 'methods', 'fingerprint');
+}
+
+// Staff alerts become visible only on commit.
+function sf_refund_cancel_guest_booking(mysqli $conn, array $booking, string $reason, string $ts): void
+{
+    $id = (int)$booking['id'];
+    if (!sf_refund_column_exists($conn, 'bookings', 'cancellation_refund_percentage')) {
+        throw new RuntimeException('Cancellation policy migration required.');
+    }
+    $stmt = $conn->prepare("UPDATE bookings SET status='Cancelled', cancelled_at=?, cancellation_reason=?
+        WHERE id=? AND status IN ('Pending Payment','Pending','Confirmed')");
+    $stmt->bind_param('ssi', $ts, $reason, $id);
+    $stmt->execute();
+    if ($stmt->affected_rows !== 1) {
+        throw new RuntimeException('Booking changed during cancellation.');
+    }
+    $stmt->close();
+    sf_refund_record_cancellation_snapshot($conn, $id, $booking['check_in'], $booking['check_out'], $ts);
+    $message = sprintf('%s cancelled REF-%03d (%s, %s to %s). Reason: %s', $booking['guest_name'], $id,
+        $booking['accommodation_name'], $booking['check_in'], $booking['check_out'], $reason);
+    $stmt = $conn->prepare("INSERT INTO notifications (title,message,type,booking_id) VALUES ('Guest Cancelled Booking',?,'alert',?)");
+    $stmt->bind_param('si', $message, $id);
+    $stmt->execute();
+    $stmt->close();
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $stmt = $conn->prepare("INSERT INTO activity_logs (admin_username,action,details,ip_address) VALUES ('Guest Self-Service','Booking Cancelled (Guest)',?,?)");
+    $stmt->bind_param('ss', $message, $ip);
+    $stmt->execute();
+    $stmt->close();
+}
+
 /**
  * Submit a new refund request safely with transaction + row lock on the booking.
  */
@@ -517,7 +593,8 @@ function sf_refund_submit_request(
     string $requestType,
     string $requestedBy,
     ?string $idempotencyKey = null,
-    ?DateTimeImmutable $now = null
+    ?DateTimeImmutable $now = null,
+    ?array $guestReview = null
 ): array {
     $reason = trim($reason);
     if ($reason === '') {
@@ -528,7 +605,7 @@ function sf_refund_submit_request(
         : 'original_source';
 
     $caps = sf_refund_schema_capabilities($conn);
-    $availableMethods = sf_refund_method_settings($conn);
+    $cancel = false;
 
     $conn->begin_transaction();
     try {
@@ -536,7 +613,7 @@ function sf_refund_submit_request(
         $extraCols = $caps['booking_policy_cols']
             ? ', cancellation_policy_name, cancellation_deadline_at, cancellation_refund_percentage'
             : '';
-        $bstmt = $conn->prepare("SELECT id, guest_name, guest_email, accommodation_name, check_in, check_out, status, cancelled_at{$extraCols} FROM bookings WHERE id = ? LIMIT 1 FOR UPDATE");
+        $bstmt = $conn->prepare("SELECT id, guest_name, guest_email, accommodation_name, check_in, check_out, status, cancellation_token, cancelled_at{$extraCols} FROM bookings WHERE id = ? LIMIT 1 FOR UPDATE");
         $bstmt->bind_param('i', $bookingId);
         $bstmt->execute();
         $booking = $bstmt->get_result()->fetch_assoc();
@@ -549,10 +626,14 @@ function sf_refund_submit_request(
             throw new RuntimeException('Cannot request a refund after check-in has commenced.');
         }
 
+        if ($guestReview !== null && !sf_refund_guest_matches($booking, $guestReview['guest'])) {
+            throw new RuntimeException('Please verify your booking again.');
+        }
+
         // Idempotency check if caller supplied a key.
         if ($idempotencyKey !== null && $idempotencyKey !== '' && $caps['overhaul_cols']) {
-            $idStmt = $conn->prepare('SELECT id, status, refund_amount, refund_fee, net_refund, policy_name FROM refund_requests WHERE idempotency_key = ? LIMIT 1');
-            $idStmt->bind_param('s', $idempotencyKey);
+            $idStmt = $conn->prepare('SELECT id, status, refund_amount, refund_fee, net_refund, policy_name FROM refund_requests WHERE idempotency_key = ? AND booking_id = ? LIMIT 1 FOR UPDATE');
+            $idStmt->bind_param('si', $idempotencyKey, $bookingId);
             $idStmt->execute();
             $idem = $idStmt->get_result()->fetch_assoc();
             $idStmt->close();
@@ -582,7 +663,34 @@ function sf_refund_submit_request(
             throw new RuntimeException('A refund request is already active for this booking (Status: ' . $existing['status'] . ').');
         }
 
+        // Acquire payment locks before taking a consistent read or sampling the cutoff.
+        $lock = $conn->prepare('SELECT id FROM payments WHERE booking_id = ? FOR UPDATE');
+        $lock->bind_param('i', $bookingId);
+        $lock->execute();
+        $lock->close();
+        $availableMethods = sf_refund_method_settings($conn);
+        $now ??= new DateTimeImmutable('now', new DateTimeZone(SF_DEFAULT_PROPERTY_TIMEZONE));
         $breakdown = sf_refund_calculate_booking_breakdown($conn, $booking, $now);
+        if ($guestReview !== null) {
+            $review = sf_refund_guest_review($booking, $breakdown, $availableMethods, $caps);
+            if (!$review['allowed'] || !hash_equals($review['fingerprint'], $guestReview['fingerprint'])) {
+                throw new DomainException('The booking or estimate changed. Review the updated details before confirming.');
+            }
+            if ($review['refund'] && !$review['methods'][$preferredMethod]) {
+                throw new DomainException('Please choose an available refund method.');
+            }
+            $cancel = $review['cancel'];
+            if ($cancel) {
+                $ts = $now->setTimezone(new DateTimeZone(SF_DEFAULT_PROPERTY_TIMEZONE))->format('Y-m-d H:i:s');
+                sf_refund_cancel_guest_booking($conn, $booking, $reason, $ts);
+                $booking['status'] = 'Cancelled';
+                $booking['cancelled_at'] = $ts;
+                if (!$review['refund']) {
+                    $conn->commit();
+                    return ['booking' => $booking, 'cancelled' => true, 'refund_request_id' => null];
+                }
+            }
+        }
         if (empty($breakdown['eligible_payments']) || $breakdown['verified_remaining_centavos'] <= 0) {
             throw new RuntimeException('No refundable verified payment found for this booking.');
         }
@@ -717,6 +825,7 @@ function sf_refund_submit_request(
             'payment_count'     => count($breakdown['eligible_payments']),
             'policy'            => $policyName,
             'idempotent_replay' => false,
+            'cancelled'         => $cancel,
             'booking'           => $booking,
         ];
     } catch (Throwable $e) {
@@ -1146,6 +1255,9 @@ function sf_refund_record_paymongo(
     if (!empty($targetItem['reconciliation_required']) && !empty($targetItem['provider_refund_id']) && $targetItem['provider_refund_id'] !== $submittedRefundId) {
         throw new RuntimeException('A previous PayMongo attempt requires reconciliation first. Verify the existing transaction before recording a new refund ID.');
     }
+    if (!empty($targetItem['provider_refund_id']) && $targetItem['provider_refund_id'] !== $submittedRefundId) {
+        throw new RuntimeException('Verify the recorded PayMongo refund and unlock a confirmed failure before entering another ID.');
+    }
     if ((string)($targetItem['payment_status'] ?? '') !== 'verified') {
         throw new RuntimeException('The target payment is no longer in verified status.');
     }
@@ -1183,21 +1295,17 @@ function sf_refund_record_paymongo(
             // Timeout: mark reconciliation_required, do NOT mark confirmed failed and do NOT refund payment.
             $conn->begin_transaction();
             try {
+                $lockedReq = sf_refund_lock_paymongo_attempt($conn, $requestId, $targetItem);
                 $tid = (int)$targetItem['id'];
                 $iupd = $conn->prepare("UPDATE refund_request_items SET provider_refund_id = COALESCE(provider_refund_id, ?), reconciliation_required = 1, attempt_count = attempt_count + 1, last_attempt_at = NOW(), failure_reason = ? WHERE id = ? AND status <> 'completed'");
                 $iupd->bind_param('ssi', $submittedRefundId, $errMsg, $tid);
                 $iupd->execute();
                 $iupd->close();
 
-                if (sf_refund_column_exists($conn, 'refund_requests', 'reconciliation_required')) {
-                    $rupd = $conn->prepare('UPDATE refund_requests SET reconciliation_required = 1, failure_reason = ? WHERE id = ?');
-                    $rupd->bind_param('si', $errMsg, $requestId);
-                    $rupd->execute();
-                    $rupd->close();
-                }
+                $rollup = sf_refund_recompute_parent_state($conn, $requestId, (int)$lockedReq['booking_id']);
 
                 sf_refund_log_attempt($conn, $requestId, $tid, 'paymongo', 'record_paymongo', 'timeout', $actor, $submittedRefundId, null, $httpStatus, $errMsg);
-                sf_refund_log_history($conn, $requestId, $tid, (string)$refund['status'], (string)$refund['status'], $actor, 'admin', 'PayMongo timeout — reconciliation required before retry: ' . $errMsg);
+                sf_refund_log_history($conn, $requestId, $tid, $lockedReq['status'], $rollup['status'], $actor, 'admin', 'PayMongo timeout — reconciliation required before retry: ' . $errMsg);
                 $conn->commit();
             } catch (Throwable $e) {
                 try { $conn->rollback(); } catch (Throwable $ignored) {}
@@ -1206,7 +1314,10 @@ function sf_refund_record_paymongo(
             return [
                 'success'                 => false,
                 'reconciliation_required' => true,
-                'status'                  => (string)$refund['status'],
+                'status'                  => $rollup['status'],
+                'booking'                 => $refund,
+                'refund_id'               => $submittedRefundId,
+                'item_amount'             => (float)$targetItem['refund_amount'],
                 'item_id'                 => (int)$targetItem['id'],
                 'message'                 => 'PayMongo timed out. Reconciliation is required before retrying to prevent duplicate payouts.',
             ];
@@ -1237,25 +1348,11 @@ function sf_refund_record_paymongo(
     // Phase C: Commit verified provider state inside a short transaction with FOR UPDATE locks.
     $conn->begin_transaction();
     try {
-        $rlock = $conn->prepare('SELECT id, booking_id, status, paymongo_refund_id FROM refund_requests WHERE id = ? FOR UPDATE');
-        $rlock->bind_param('i', $requestId);
-        $rlock->execute();
-        $lockedReq = $rlock->get_result()->fetch_assoc();
-        $rlock->close();
-        if (!$lockedReq) {
-            throw new RuntimeException('Refund request no longer exists.');
-        }
+        $lockedReq = sf_refund_lock_paymongo_attempt($conn, $requestId, $targetItem);
         $prevReqStatus = (string)$lockedReq['status'];
 
         $tid = (int)$targetItem['id'];
-        $ilock = $conn->prepare('SELECT * FROM refund_request_items WHERE id = ? AND refund_request_id = ? FOR UPDATE');
-        $ilock->bind_param('ii', $tid, $requestId);
-        $ilock->execute();
-        $lockedItem = $ilock->get_result()->fetch_assoc();
-        $ilock->close();
-        if (!$lockedItem || (string)$lockedItem['status'] === 'completed') {
-            throw new RuntimeException('This payment item was already completed concurrently.');
-        }
+        $lockedItem = $targetItem;
 
         $itemNewStatus = match ($providerStatus) {
             'succeeded' => 'completed',
@@ -1329,15 +1426,17 @@ function sf_refund_record_paymongo(
             'provider_status'    => $providerStatus,
             'item_id'            => $tid,
             'item_status'        => $itemNewStatus,
+            'item_amount'        => (float)$lockedItem['refund_amount'],
             'status'             => $newReqStatus,
             'refunded_amount'    => $rollup['refunded_amount'],
             'outstanding_amount' => $rollup['outstanding_amount'],
             'booking'            => $refund,
-            'message'            => match ($newReqStatus) {
-                'completed'          => 'PayMongo verified all payment refunds as succeeded.',
-                'partially_refunded' => 'Payment refund succeeded. Remaining payment(s) still require refund processing.',
-                'failed'             => 'PayMongo reported that this refund failed. Review failure details before retrying.',
-                default              => 'PayMongo accepted the refund and is processing it.',
+            'message'            => match ($itemNewStatus) {
+                'completed' => $newReqStatus === 'completed'
+                    ? 'PayMongo verified all payment refunds as succeeded.'
+                    : 'Payment refund succeeded. Other payments still need processing.',
+                'failed' => 'PayMongo reported that this payment refund failed. Verify the failure before retrying.',
+                default => 'PayMongo is processing this payment refund.',
             },
         ];
     } catch (Throwable $e) {
@@ -1347,6 +1446,30 @@ function sf_refund_record_paymongo(
         }
         throw $e;
     }
+}
+
+// Do not apply a stale provider response after a retry, another sync or an approval change.
+function sf_refund_lock_paymongo_attempt(mysqli $conn, int $requestId, array $item): array
+{
+    $stmt = $conn->prepare('SELECT id, booking_id, status, paymongo_refund_id FROM refund_requests WHERE id=? FOR UPDATE');
+    $stmt->bind_param('i', $requestId);
+    $stmt->execute();
+    $request = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$request || !in_array($request['status'], ['approved', 'processing', 'partially_refunded', 'failed'], true)) {
+        throw new RuntimeException('The request is no longer eligible for PayMongo verification.');
+    }
+    $stmt = $conn->prepare('SELECT * FROM refund_request_items WHERE id=? AND refund_request_id=? FOR UPDATE');
+    $stmt->bind_param('ii', $item['id'], $requestId);
+    $stmt->execute();
+    $current = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    foreach (['status', 'provider_refund_id', 'attempt_count', 'payment_id', 'provider_payment_id', 'refund_amount'] as $field) {
+        if (!$current || $current[$field] !== $item[$field]) {
+            throw new RuntimeException('This payment changed during verification. Refresh the request before continuing.');
+        }
+    }
+    return $request;
 }
 
 /**
@@ -1429,48 +1552,52 @@ function sf_refund_prepare_retry(
         throw new RuntimeException('This payment item is already completed and cannot be retried.');
     }
 
-    // If a previous provider_refund_id exists, ALWAYS verify it with PayMongo first!
-    if (!empty($target['provider_refund_id'])) {
-        $sync = sf_refund_record_paymongo($conn, $requestId, (string)$target['provider_refund_id'], $actor, $itemId, $providerFetcher);
-        if (!empty($sync['reconciliation_required'])) {
-            return [
-                'can_retry'               => false,
-                'reconciliation_required' => true,
-                'status'                  => $sync['status'],
-                'message'                 => 'Previous PayMongo transaction could not be verified due to a timeout. Retry is blocked until reconciliation succeeds.',
-            ];
-        }
-        if (($sync['item_status'] ?? '') === 'completed') {
-            return [
-                'can_retry' => false,
-                'status'    => $sync['status'],
-                'message'   => 'Previous PayMongo refund actually succeeded! Reconciled as completed without creating a duplicate payout.',
-            ];
-        }
-        if (($sync['item_status'] ?? '') === 'processing') {
-            return [
-                'can_retry' => false,
-                'status'    => $sync['status'],
-                'message'   => 'Previous PayMongo refund is still processing. Retry is blocked to prevent duplicate payouts.',
-            ];
-        }
+    if (empty($target['provider_refund_id'])) {
+        throw new RuntimeException('No previous PayMongo refund is recorded for this payment.');
     }
-
-    // Previous attempt is confirmed failed (or none existed): clear previous failed provider ID on the item so admin can record a new PayMongo refund ID.
+    // Recheck the stored ID. A previous failure can resolve to pending or succeeded.
+    $sync = sf_refund_record_paymongo($conn, $requestId, $target['provider_refund_id'], $actor, $itemId, $providerFetcher);
+    if (($sync['item_status'] ?? '') !== 'failed') {
+        return [
+            'can_retry' => false,
+            'verification' => $sync,
+            'item_id' => $itemId,
+            'item_status' => $sync['item_status'] ?? null,
+            'reconciliation_required' => !empty($sync['reconciliation_required']),
+            'status' => $sync['status'],
+            'message' => ($sync['item_status'] ?? '') === 'processing'
+                ? 'Previous PayMongo refund is still processing. Retry is blocked to prevent duplicate payouts.'
+                : $sync['message'],
+        ];
+    }
+    // Clear only the attempt just verified, never a newer failure.
     $conn->begin_transaction();
     try {
-        $stmt = $conn->prepare("UPDATE refund_request_items
-            SET status = 'pending', provider_refund_id = NULL, provider_status = NULL, reconciliation_required = 0
-            WHERE id = ? AND refund_request_id = ? AND status = 'failed'");
-        $stmt->bind_param('ii', $itemId, $requestId);
-        $stmt->execute();
-        $stmt->close();
-
         $rrow = $conn->prepare('SELECT booking_id, status FROM refund_requests WHERE id = ? FOR UPDATE');
         $rrow->bind_param('i', $requestId);
         $rrow->execute();
         $req = $rrow->get_result()->fetch_assoc();
         $rrow->close();
+        if (!$req || !in_array($req['status'], ['failed', 'processing', 'partially_refunded'], true)) {
+            throw new RuntimeException('This request is no longer eligible for retry.');
+        }
+        $stmt = $conn->prepare("UPDATE refund_request_items
+            SET status = 'pending', provider_refund_id = NULL, provider_status = NULL, failure_reason = NULL
+            WHERE id = ? AND refund_request_id = ? AND status = 'failed' AND provider_refund_id = ?
+              AND provider_status = 'failed' AND reconciliation_required = 0 AND attempt_count = ?");
+        $attempt = (int)$target['attempt_count'] + 1;
+        $stmt->bind_param('iisi', $itemId, $requestId, $target['provider_refund_id'], $attempt);
+        $stmt->execute();
+        if ($stmt->affected_rows !== 1) {
+            throw new RuntimeException('The payment changed before retry could be unlocked.');
+        }
+        $stmt->close();
+
+        // Keep the old reference in the attempts log, not on the active card.
+        $clear = $conn->prepare('UPDATE refund_requests SET paymongo_refund_id=NULL, paymongo_status=NULL WHERE id=? AND paymongo_refund_id=?');
+        $clear->bind_param('is', $requestId, $target['provider_refund_id']);
+        $clear->execute();
+        $clear->close();
 
         sf_refund_log_history($conn, $requestId, $itemId, (string)$req['status'], (string)$req['status'], $actor, 'admin', "Verified previous failure for item #{$itemId}; unlocked for retry.");
         $conn->commit();
@@ -1648,6 +1775,7 @@ function sf_refund_get_booking_portal_summary(mysqli $conn, array $booking): arr
             $res = $stmt->get_result();
             while ($row = $res->fetch_assoc()) {
                 $row['items'] = $caps['items_table'] ? sf_refund_get_items($conn, (int)$row['id']) : [];
+                $row['status'] = sf_refund_guest_status($row);
                 $row['gcash_mobile_masked'] = !empty($row['gcash_mobile']) ? sf_refund_mask_mobile((string)$row['gcash_mobile']) : null;
                 $requests[] = $row;
             }
@@ -1673,6 +1801,9 @@ function sf_refund_get_booking_portal_summary(mysqli $conn, array $booking): arr
             $hstmt->execute();
             $hres = $hstmt->get_result();
             while ($hrow = $hres->fetch_assoc()) {
+                if ($hrow['to_status'] === 'completed' && $latestRequest['status'] !== 'completed') {
+                    continue;
+                }
                 $timeline[] = $hrow;
             }
             $hstmt->close();
@@ -1693,7 +1824,7 @@ function sf_refund_get_booking_portal_summary(mysqli $conn, array $booking): arr
         : (float)$breakdown['previously_refunded'];
     $outstandingRefund = $latestRequest && in_array((string)$latestRequest['status'], SF_REFUND_ACTIVE_STATUSES, true)
         ? (isset($latestRequest['outstanding_amount']) ? (float)$latestRequest['outstanding_amount'] : max(0.0, (float)$latestRequest['net_refund'] - $refundedAmount))
-        : ($canRequestRefund ? (float)$breakdown['eligible_refund'] : 0.0);
+        : (!$latestRequest && $canRequestRefund ? (float)$breakdown['eligible_refund'] : 0.0);
 
     $partialProgress = null;
     if ($latestRequest && !empty($latestRequest['items'])) {

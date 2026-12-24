@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  laravel-tests:
+    name: Laravel Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, curl, dom, fileinfo, openssl, zip
+          tools: composer:v2
+
+      - name: Install Composer dependencies
+        working-directory: laravel_core
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        working-directory: laravel_core
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run Laravel test suite
+        working-directory: laravel_core
+        run: php artisan test
+
+  php-lint:
+    name: PHP Syntax Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: Lint PHP files in backend/ and frontend/
+        run: find backend frontend -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  unit-tests:
+    name: Zero-DB PHP Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: Run zero-DB PHP unit tests
+        run: |
+          for test in \
+            tests/paymongo-signature.php \
+            tests/exact-date-validation.php \
+            tests/cancellation-refund-policy.php \
+            tests/file-scanner.php \
+            tests/private-storage.php \
+            tests/phone-country-validation.php
+          do
+            echo "=== Running $test ==="
+            php "$test"
+          done

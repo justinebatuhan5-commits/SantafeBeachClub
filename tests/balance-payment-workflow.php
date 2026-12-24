@@ -20,6 +20,6 @@ foreach (['Pay Remaining Balance with PayMongo',"purpose='balance'",'pm_store_ch
 if (!str_contains($guest, "balance_status']==='cancellation_review'") || !str_contains($guest, 'Online payment is disabled')) throw new RuntimeException('Expired balance review still exposes online payment.');
 foreach (["balance_status='paid'","payment['purpose']",'sf_initialize_balance_deadline'] as $fragment) if(!str_contains($confirm,$fragment)) throw new RuntimeException('Missing provider confirmation behavior: '.$fragment);
 foreach (['The remaining balance must be paid before check-in',"purpose) VALUES",'sf_process_balance_deadlines'] as $fragment) if(!str_contains($admin,$fragment)) throw new RuntimeException('Missing check-in enforcement: '.$fragment);
-foreach (['zero refund','zero-value refund'] as $fragment) if(!str_contains($refund,$fragment)) throw new RuntimeException('Missing zero refund safeguard: '.$fragment);
-if(!str_contains($guestRefund,'$net_refund < 0.01')) throw new RuntimeException('Guest refund form accepts a zero refund.');
+$service = file_get_contents(__DIR__.'/../backend/services/refund_service.php');
+if (!str_contains($service, "\$breakdown['eligible_refund_centavos'] < 1") || !str_contains($guestRefund,'sf_refund_submit_request(') || !str_contains($refund,'sf_refund_submit_request(')) throw new RuntimeException('Missing shared zero-refund safeguard.');
 echo "Balance deadlines, PayMongo balance checkout, overdue review, check-in enforcement and zero-refund safeguards are present.\n";

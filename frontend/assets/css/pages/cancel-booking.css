@@ -21,7 +21,7 @@
 * { box-sizing: border-box; }
 body {
     margin: 0;
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     background: var(--bg);
     color: var(--text-main);
     min-height: 100vh;
@@ -54,7 +54,7 @@ body {
 
 .cancel-head h1 {
     margin: 0;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 26px;
     font-weight: 700;
     letter-spacing: -0.5px;

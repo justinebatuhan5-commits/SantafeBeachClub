@@ -8,13 +8,15 @@
             <?php if (!$valid): ?>
                 <div class="msg err">This link is invalid, expired, or has already been used. Please contact the resort for a new link.</div>
             <?php else: ?>
+                <?php if ($verified): ?>
                 <div class="summary">
                     <strong>REF-<?= str_pad((string)$refund['booking_id'], 3, '0', STR_PAD_LEFT) ?></strong><br>
                     Guest: <?= htmlspecialchars($refund['guest_name']) ?><br>
                     Approved refund: <strong>₱<?= number_format((float)$refund['net_refund'], 2) ?></strong><br>
                     Link expires: <?= htmlspecialchars(date('M j, Y g:i A', strtotime($refund['token_expires_at']))) ?>
                 </div>
-                <div id="message" class="msg"></div>
+                <?php endif; ?>
+                <div id="message" class="msg" role="status"></div>
 
                 <?php if (!$verified): ?>
                     <div class="verify">
@@ -53,6 +55,7 @@
                         <div class="warning"><strong>Security reminder:</strong> We will never ask for your GCash MPIN, password, OTP, or wallet balance.</div>
                         <button class="btn" id="submitBtn">Submit refund details</button>
                     </form>
+                    <a id="trackRefund" href="my_booking#refund" hidden>Track refund</a>
                 <?php endif; ?>
             <?php endif; ?>
         </div>

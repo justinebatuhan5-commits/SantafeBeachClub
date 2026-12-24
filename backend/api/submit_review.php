@@ -40,6 +40,7 @@ $stmt->bind_param("issis", $booking_id, $guest_name, $guest_location, $rating, $
 if ($stmt->execute()) {
     echo json_encode(["success" => true, "message" => "Review submitted for admin approval."]);
 } else {
-    echo json_encode(["success" => false, "error" => "Database error: " . $conn->error]);
+    error_log("Submit review database error: " . ($stmt->error ?: $conn->error));
+    echo json_encode(["success" => false, "error" => "Unable to submit review right now. Please try again."]);
 }
 $stmt->close();

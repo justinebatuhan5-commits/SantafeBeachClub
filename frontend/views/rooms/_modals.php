@@ -31,7 +31,7 @@
     </div>
 
     <!-- Availability Calendar Modal -->
-    <div class="avail-modal" id="avail-modal" aria-hidden="true" role="dialog">
+    <div class="avail-modal" id="avail-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="avail-modal-title">
         <div class="avail-modal-backdrop" onclick="closeAvailabilityCalendar()"></div>
         <div class="avail-modal-dialog">
             <button type="button" class="avail-modal-close" onclick="closeAvailabilityCalendar()" aria-label="Close">

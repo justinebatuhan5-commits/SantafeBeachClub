@@ -97,10 +97,6 @@ class ReservationController extends Controller
             'extra_adults'           => 'nullable|integer|min:0',
             'extra_children'         => 'nullable|integer|min:0',
             'payment_method'         => 'nullable|string|max:50',
-            'payment_amount'         => 'nullable|numeric|min:0',
-            'transaction_id'         => 'nullable|string|max:100',
-            'payment_status'         => 'nullable|string|max:50',
-            'receipt_url'            => 'nullable|string|max:255',
             'promo_code'             => 'nullable|string|max:50',
             'guest_special_requests' => 'nullable|string|max:500',
         ]);

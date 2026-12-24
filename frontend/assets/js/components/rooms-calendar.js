@@ -138,10 +138,10 @@
                 hintEl.innerHTML = '<span class="sf-cal-pick-pulse" aria-hidden="true"></span><span>' + escHtml(noticeText) + '</span>';
             } else if (pickPhase === 'checkout' && selectedCheckin) {
                 hintEl.className = 'sf-cal-pick-hint is-picking';
-                hintEl.innerHTML = '<span class="sf-cal-pick-pulse" aria-hidden="true"></span><span>Check-in: <strong>' + escHtml(formatDisplayDate(selectedCheckin)) + '</strong> &mdash; Now select your check-out date.</span>';
+                hintEl.innerHTML = '<span class="sf-cal-pick-pulse" aria-hidden="true"></span><span>Check-in: <strong>' + escHtml(formatDisplayDate(selectedCheckin)) + '</strong> &mdash; Choose check-out.</span>';
             } else {
                 hintEl.className = 'sf-cal-pick-hint';
-                hintEl.innerHTML = '<span>Viewing <strong>' + escHtml(typeLabelsMap[currentRoomType] || 'All Rooms') + '</strong> &middot; Click any available date to start a new stay range.</span>';
+                hintEl.innerHTML = '<span>Viewing <strong>' + escHtml(typeLabelsMap[currentRoomType] || 'All Rooms') + '</strong> &middot; Choose a check-in date.</span>';
             }
         }
 

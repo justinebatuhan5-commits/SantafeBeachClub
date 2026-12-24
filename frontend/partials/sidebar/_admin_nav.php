@@ -36,10 +36,10 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11"/><polyline points="15 4 18 7 15 10"/><path d="M17 17H6"/><polyline points="9 14 6 17 9 20"/></svg>
                 Check-in / Check-out
             </a></li>
-            <li><a href="javascript:void(0)" onclick="launchDesktopScanner()" class="sidebar-link sidebar-link-action" title="Launch QR Scanner">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/></svg>
+            <li><button type="button" onclick="launchDesktopScanner()" class="sidebar-link sidebar-link-action" title="Launch QR Scanner">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/></svg>
                 Launch QR Scanner
-            </a></li>
+            </button></li>
         </ul>
 
         <p class="sidebar-section-label">Daily Priority</p>

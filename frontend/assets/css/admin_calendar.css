@@ -90,7 +90,7 @@
 }
 
 .cal-kpi-value {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 24px;
     font-weight: 800;
     color: var(--text-main, #0F172A);
@@ -185,7 +185,7 @@
     color: var(--text-main, #0F172A);
     font-size: 13px;
     font-weight: 600;
-    font-family: var(--font-body, 'Plus Jakarta Sans', sans-serif);
+    font-family: var(--font-body, 'DM Sans', sans-serif);
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     white-space: nowrap;
@@ -223,7 +223,7 @@
 }
 
 .cal-range-label {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 15px;
     font-weight: 700;
     color: var(--text-main, #0F172A);
@@ -547,7 +547,7 @@
 }
 
 .cal-corner-title {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 11.5px;
     font-weight: 800;
     text-transform: uppercase;
@@ -616,7 +616,7 @@
 }
 
 .cal-day-num {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 15px;
     font-weight: 700;
     color: var(--text-main, #0F172A);
@@ -666,7 +666,7 @@
 }
 
 .cal-group-name {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 11px;
     font-weight: 800;
     text-transform: uppercase;
@@ -723,7 +723,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 13px;
     font-weight: 800;
     color: var(--text-main, #0F172A);
@@ -1129,7 +1129,7 @@
 }
 
 .cal-detail-header h3 {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 17px;
     font-weight: 800;
     color: var(--text-main, #0F172A);
@@ -1187,7 +1187,7 @@
 }
 
 .cal-detail-guest-title {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 19px;
     font-weight: 800;
     color: var(--text-main, #0F172A);
@@ -1349,7 +1349,7 @@
 }
 
 .cal-avail-modal-header h3 {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 18px;
     font-weight: 800;
     color: var(--text-main, #0F172A);
@@ -1421,7 +1421,7 @@
     border-radius: 10px;
     background: var(--primary-light, #F5ECE5);
     color: var(--primary, #84563C);
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 13.5px;
     font-weight: 800;
     display: inline-flex;
@@ -1451,7 +1451,7 @@
 }
 
 .cal-avail-price {
-    font-family: var(--font-heading, 'Outfit', sans-serif);
+    font-family: var(--font-heading, 'DM Sans', sans-serif);
     font-size: 14px;
     font-weight: 800;
     color: var(--text-main, #0F172A);

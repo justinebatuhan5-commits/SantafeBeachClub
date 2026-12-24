@@ -37,7 +37,9 @@ Evaluated in **Philippine Time (`Asia/Manila`)** using `sf_get_cancellation_poli
 | 7+ nights | 7 days (168 hours) | 100% |
 | At or after deadline | Outside policy | 0% |
 
-- When a booking is cancelled (`cancel_booking_controller.php` or `admin_checkin_controller.php`), the server records `cancelled_at` and snapshots `cancellation_policy_name`, `cancellation_deadline_at`, and `cancellation_refund_percentage` on `bookings`.
+- Manage Booking and existing cancellation links share the verified review in `refund_request_controller.php`. The guest must confirm the current estimate. Only staff can submit through the separate refund API.
+- The refund service locks the booking and payments and checks the review again. It saves the cancellation, policy snapshot and any requested refund together. The snapshot includes `cancelled_at`, `cancellation_policy_name`, `cancellation_deadline_at` and `cancellation_refund_percentage`. Guest emails follow commit.
+- Guests track progress at `my_booking#refund`. An expired session requires Manage Booking verification. Approval still requires a separate payout.
 - If a guest cancels before the deadline and submits a refund request later (even after the deadline has passed), eligibility is preserved from the server-recorded cancellation snapshot.
 - Checked-in and checked-out bookings cannot request refunds.
 
@@ -121,7 +123,21 @@ All tests use mocked provider responses and never initiate live payouts.
    ```bash
    php tests/refund-system-integration.php
    ```
-3. Run full isolated MySQL/MariaDB integration tests (23 scenarios / 39 assertions) against a disposable loopback MariaDB instance on `<PORT>`:
+3. Run the database integration tests against a disposable loopback MariaDB instance on `<PORT>`.
    ```bash
    php tests/refund-system-integration.php <PORT>
    ```
+4. For the browser tests, use PHP CLI, Node.js with Playwright, and Chrome. Each command needs a fresh loopback MariaDB instance with `sf-fixture-` in its data directory and an empty root password. The runner creates `sf_guest_e2e`, serves a temporary application copy and captures SMTP messages locally. It supplies a registered fixture admin session, mocks reCAPTCHA and records a simulated transfer using a test PNG.
+
+   ```bash
+   node tests/guest-refund-e2e.cjs <PORT> 390 paymongo
+   node tests/guest-refund-e2e.cjs <PORT> 390 gcash
+   node tests/guest-refund-e2e.cjs <PORT> 1280 gcash-mail-failure
+   node tests/guest-refund-e2e.cjs <PORT> 390 reject
+   node tests/guest-refund-e2e.cjs <PORT> 1280 cancel-approval
+   node tests/guest-refund-e2e.cjs <PORT> 390 reject-mail-failure
+   ```
+
+   The PayMongo run uses the admin payment controls and a loopback HTTP mock. It checks amount mismatch, provider unavailability, pending and failed results, partial settlement, retry verification, completion, guest tracking and email delivery. Only the temporary application copy uses the mock endpoint.
+
+   The GCash run covers link replacement, email OTP, session isolation, account details, the receipt attachment, confirmation and tracking. The final run rejects the receipt email and checks that staff see a warning while the payout stays recorded.

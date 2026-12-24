@@ -1,22 +1,7 @@
 (function () {
-    const grid = document.getElementById('photoGrid');
-    const layoutButtons = Array.from(document.querySelectorAll('[data-gallery-layout]'));
     const cards = Array.from(document.querySelectorAll('.photo-card'));
     const viewer = document.querySelector('.gallery-lightbox');
     const slideshowBtn = document.getElementById('gallerySlideshowBtn');
-
-    if (grid && layoutButtons.length > 0) {
-        layoutButtons.forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const mode = btn.getAttribute('data-gallery-layout');
-                const isUniform = mode === 'uniform';
-                grid.classList.toggle('is-uniform', isUniform);
-                layoutButtons.forEach(function (other) {
-                    other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
-                });
-            });
-        });
-    }
 
     if (!viewer || cards.length === 0) return;
 

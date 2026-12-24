@@ -9,7 +9,14 @@ require_once __DIR__ . '/../backend/services/mailer.php';
 require_once __DIR__ . '/../backend/helpers/refund_method_helper.php';
 require_once __DIR__ . '/../backend/controllers/refund_request_controller.php';
 
-extract(sfbc_handle_refund_request_page($conn), EXTR_SKIP);
+header('Referrer-Policy: no-referrer');
+header('Cache-Control: private, no-store');
+$state = sfbc_handle_refund_request_page($conn);
+if (!empty($state['verify'])) {
+    header('Location: my_booking', true, 303);
+    exit;
+}
+extract($state, EXTR_SKIP);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -18,7 +25,7 @@ extract(sfbc_handle_refund_request_page($conn), EXTR_SKIP);
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/favicon-circle-180.png?v=3">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Request Refund - Santa Fe Beach Club</title>
+    <title>Booking review - Santa Fe Beach Club</title>
     <link rel="stylesheet" href="assets/css/pages/refund-request.css?v=<?php echo filemtime(__DIR__ . '/assets/css/pages/refund-request.css'); ?>">
     <?php require __DIR__ . '/partials/_responsive.php'; ?>
 </head>

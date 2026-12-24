@@ -125,6 +125,7 @@
         var stars = document.querySelectorAll('#starRatingContainer .star-item');
         stars.forEach(function(s, idx) {
             s.style.color = (idx < rating) ? '#D4882A' : '#D6CEC5';
+            s.setAttribute('aria-pressed', idx + 1 === rating ? 'true' : 'false');
         });
     }
 

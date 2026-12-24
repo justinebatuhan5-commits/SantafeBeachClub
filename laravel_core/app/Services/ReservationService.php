@@ -172,26 +172,11 @@ class ReservationService
                 'checkin_token'          => bin2hex(random_bytes(16)),
                 'cancellation_token'     => bin2hex(random_bytes(16)),
                 'payment_method'         => $data['payment_method'] ?? 'Pay at Check-in',
-                'payment_status'         => $data['payment_status'] ?? 'Pending',
+                'payment_status'         => 'Pending',
                 'promo_code'             => $data['promo_code'] ?? null,
                 'discount_amount'        => $pricing['discount_amount'],
                 'guest_special_requests' => $data['guest_special_requests'] ?? null,
             ]);
-
-            // If initial payment details provided, record payment
-            if (!empty($data['payment_amount']) && (float)$data['payment_amount'] > 0) {
-                Payment::create([
-                    'booking_id'     => $booking->id,
-                    'guest_name'     => $guestName,
-                    'guest_email'    => $guestEmail ?: null,
-                    'amount'         => (float) $data['payment_amount'],
-                    'payment_method' => $data['payment_method'] ?? 'Bank Deposit',
-                    'transaction_id' => $data['transaction_id'] ?? ('TXN-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8))),
-                    'status'         => $data['payment_status'] ?? 'pending',
-                    'receipt_url'    => $data['receipt_url'] ?? null,
-                    'purpose'        => 'deposit',
-                ]);
-            }
 
             Notification::log(
                 'New Reservation Created',

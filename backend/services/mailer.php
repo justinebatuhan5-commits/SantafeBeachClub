@@ -802,7 +802,8 @@ function sendRefundRejectedEmail(
     string $to_email,
     string $guest_name,
     string $booking_ref,
-    string $reason = ''
+    string $reason = '',
+    bool $approvalCancelled = false
 ): array {
     if (empty($to_email)) {
         return ['success' => false, 'error' => 'No email address provided for this guest.'];
@@ -814,6 +815,9 @@ function sendRefundRejectedEmail(
         $mail->addAddress($to_email, $guest_name);
 
         $mail->isHTML(true);
+        $decision = $approvalCancelled
+            ? 'Your previous refund approval was cancelled before payment processing. No refund was sent.'
+            : 'Your refund request was not approved.';
         $mail->Subject = "Update on Refund Request – {$booking_ref} – Santa Fe Beach Club";
         $mail->Body    = "
             <div style='font-family:Arial,sans-serif;max-width:520px;margin:0 auto;'>
@@ -823,7 +827,7 @@ function sendRefundRejectedEmail(
                 </div>
                 <div style='background:#fff;padding:28px 32px;border:1px solid #f3f4f6;border-top:none;border-radius:0 0 12px 12px;'>
                     <p>Hi " . htmlspecialchars($guest_name) . ",</p>
-                    <p>We are writing to inform you that your refund request for booking <strong>" . htmlspecialchars($booking_ref) . "</strong> could not be approved at this time.</p>
+                    <p>{$decision}</p>
 
                     " . ($reason ? "
                     <div style='background:#fef2f2;border-left:4px solid #ef4444;padding:16px;margin:20px 0;border-radius:6px;'>
@@ -839,8 +843,8 @@ function sendRefundRejectedEmail(
                 </div>
             </div>
         ";
-        $mail->AltBody = "Hi {$guest_name}, your refund request for booking {$booking_ref} could not be approved. "
-            . ($reason ? "Reason: {$reason}. " : "")
+        $mail->AltBody = "Hi {$guest_name}, regarding booking {$booking_ref}: {$decision}\n"
+            . ($reason ? "Reason: {$reason}\n" : "")
             . "Please contact our Front Desk if you have questions.";
 
         $mail->send();

@@ -1,4 +1,13 @@
 (function() {
+    // On OTP reload Chrome restores the lookup page's scroll position after pageshow.
+    window.addEventListener('pageshow', function () {
+        const refund = document.getElementById('refund');
+        if (location.hash !== '#refund' || !refund) return;
+        requestAnimationFrame(() => {
+            refund.focus({ preventScroll: true });
+            refund.scrollIntoView({ block: 'start', behavior: 'instant' });
+        });
+    });
     const lookupForm = document.getElementById('lookupForm');
     if (lookupForm) {
         const lookupBtn = document.getElementById('lookupBtn');
@@ -352,6 +361,7 @@
         var message = document.getElementById('sfbc-confirm-message');
         var okBtn = document.getElementById('sfbc-confirm-ok');
         var cancelBtn = document.getElementById('sfbc-confirm-cancel');
+        var lastFocusedEl = document.activeElement;
 
         var iconKey = opts.icon || 'cancel';
         var iconSvg = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
@@ -375,17 +385,38 @@
 
         overlay.style.display = 'flex';
 
+        function closeConfirm() {
+            overlay.style.display = 'none';
+            document.removeEventListener('keydown', onConfirmKeyDown);
+            if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+                lastFocusedEl.focus();
+            }
+            lastFocusedEl = null;
+        }
+
+        function onConfirmKeyDown(e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeConfirm();
+            }
+        }
+
+        document.addEventListener('keydown', onConfirmKeyDown);
+
         var newOk = okBtn.cloneNode(true);
         okBtn.parentNode.replaceChild(newOk, okBtn);
         newOk.addEventListener('click', function() {
-            overlay.style.display = 'none';
+            closeConfirm();
             if (typeof opts.onConfirm === 'function') opts.onConfirm();
         });
 
         var newCancel = cancelBtn.cloneNode(true);
         cancelBtn.parentNode.replaceChild(newCancel, cancelBtn);
-        newCancel.addEventListener('click', function() { overlay.style.display = 'none'; });
-        overlay.onclick = function(e) { if (e.target === overlay) overlay.style.display = 'none'; };
+        newCancel.addEventListener('click', closeConfirm);
+        overlay.onclick = function(e) { if (e.target === overlay) closeConfirm(); };
+        if (typeof newCancel.focus === 'function') {
+            newCancel.focus();
+        }
     }
 
     function formatTimerDuration(totalSec) {
@@ -438,24 +469,6 @@
 
     function initPortalActionConfirmations() {
         document.addEventListener('click', function (e) {
-            var cancelBtn = e.target.closest('.js-cancel-booking-btn');
-            if (cancelBtn) {
-                e.preventDefault();
-                var targetUrl = cancelBtn.dataset.cancelUrl || '';
-                if (!targetUrl) return;
-                showConfirm({
-                    title: 'Cancel Booking',
-                    message: 'Are you sure you want to cancel this booking? This cannot be undone.',
-                    icon: 'cancel',
-                    iconBg: '#FEE2E2',
-                    confirmText: 'Yes, Cancel It',
-                    onConfirm: function () {
-                        window.location.href = targetUrl;
-                    }
-                });
-                return;
-            }
-
             var lockedBtn = e.target.closest('.js-cancel-locked-btn');
             if (lockedBtn) {
                 e.preventDefault();

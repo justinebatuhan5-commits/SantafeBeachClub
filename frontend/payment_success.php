@@ -20,7 +20,7 @@ extract(sfbc_handle_payment_success_page($conn), EXTR_SKIP);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Payment Status — Santa Fe Beach Club</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/pages/payment-success.css?v=<?php echo filemtime(__DIR__ . '/assets/css/pages/payment-success.css'); ?>">
 <?php require __DIR__ . '/partials/_responsive.php'; ?>
 </head>

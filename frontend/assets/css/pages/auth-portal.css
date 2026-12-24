@@ -42,7 +42,7 @@ body.portal-staff .grecaptcha-badge {
 }
 
 body {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     min-height: 100vh;
     display: flex;
     overflow-x: hidden;
@@ -306,7 +306,7 @@ body.portal-admin .hero-clock-box {
 }
 
 .clock-time {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 28px;
     font-weight: 700;
     color: #FFFFFF;
@@ -499,7 +499,7 @@ body.portal-admin .input-label { font-weight: 500; color: #CBD5E1; }
     width: 100%;
     padding: 16px 48px 16px 46px;
     border-radius: 14px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 15px;
     outline: none;
     transition: all 0.3s ease;
@@ -568,7 +568,7 @@ body.portal-admin .caps-warning { color: #FBBF24; }
     border: none;
     border-radius: 14px;
     color: #FFFFFF;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 15.5px;
     font-weight: 600;
     letter-spacing: 0.5px;
@@ -691,7 +691,7 @@ body.portal-admin .switch-portal-wrap a:hover { color: #7DD3FC; text-decoration:
 }
 
 .portal-lock-title {
-    font-family: 'Outfit', serif;
+    font-family: 'DM Sans', serif;
     font-size: 23px;
     font-weight: 700;
     color: #1E293B;

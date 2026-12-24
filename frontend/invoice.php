@@ -21,7 +21,7 @@ extract(sfbc_handle_invoice_page($conn), EXTR_SKIP);
     <title>Invoice & Voucher — <?php echo htmlspecialchars($booking_ref); ?> — Santa Fe Beach Club</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/pages/invoice.css?v=<?php echo filemtime(__DIR__ . '/assets/css/pages/invoice.css'); ?>">
     <?php require __DIR__ . '/partials/_responsive.php'; ?>
 </head>

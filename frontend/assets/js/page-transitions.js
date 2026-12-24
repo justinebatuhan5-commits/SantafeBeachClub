@@ -4,6 +4,8 @@
 document.addEventListener('DOMContentLoaded', function () {
     // Intercept internal page navigation links
     document.addEventListener('click', function (e) {
+        // Shared staff and responsive headers can both load this handler.
+        if (e.defaultPrevented) return;
         const link = e.target.closest('a');
         if (!link) return;
 

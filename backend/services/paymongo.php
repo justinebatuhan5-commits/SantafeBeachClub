@@ -276,7 +276,6 @@ class PayMongoService
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErrno = curl_errno($ch);
         $curlError = curl_error($ch);
-        curl_close($ch);
 
         if ($curlError !== '') {
             $isTimeout = in_array($curlErrno, [CURLE_OPERATION_TIMEDOUT, CURLE_OPERATION_TIMEOUTED], true)

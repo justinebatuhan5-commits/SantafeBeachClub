@@ -25,8 +25,9 @@
         var checkout = document.getElementById('be-checkout');
         if (!checkin || !checkout) return;
         checkin.addEventListener('change', function() {
-            var next = new Date(checkin.value);
-            next.setDate(next.getDate() + 1);
+            if (!checkin.value) return;
+            var next = checkin.valueAsDate;
+            next.setUTCDate(next.getUTCDate() + 1);
             var minStr = next.toISOString().split('T')[0];
             checkout.min = minStr;
             if (checkout.value < minStr) {
@@ -35,32 +36,27 @@
         });
     }
 
-    /* Tab switching */
-    function switchTab(tab, btn) {
-        document.querySelectorAll('.room-tab').forEach(function(b) {
-            b.classList.remove('room-tab--active');
-            b.setAttribute('aria-pressed', 'false');
+    function searchChanged() {
+        var form = document.querySelector('.be-bar-form');
+        return Array.from(form.querySelectorAll('input, select')).some(function(field) {
+            if (field.tagName === 'SELECT') {
+                var initial = Array.from(field.options).findIndex(function(option) {
+                    return option.defaultSelected;
+                });
+                return field.selectedIndex !== Math.max(0, initial);
+            }
+            return field.value !== field.defaultValue;
         });
-        btn.setAttribute('aria-pressed', 'true');
-        btn.classList.add('room-tab--active');
-
-        var target = document.getElementById('tab-' + tab);
-        if (!target) return;
-
-        var header = document.querySelector('.site-navbar, .main-header');
-        var headerHeight = header ? Math.ceil(header.getBoundingClientRect().bottom) : 0;
-        var topOffset = headerHeight + 24;
-        var targetTop = window.scrollY + target.getBoundingClientRect().top - topOffset;
-
-        window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     }
 
-    function syncRoomTabsOffset() {
+    function showSearchReminder() {
+        document.getElementById('search-reminder').hidden = !searchChanged();
+    }
+
+    function syncSummaryOffset() {
         var header = document.querySelector('.site-navbar, .main-header');
         if (!header) return;
         var headerBottom = Math.ceil(header.getBoundingClientRect().bottom);
-        document.documentElement.style.setProperty('--rooms-tabs-top', (headerBottom + 10) + 'px');
-        document.documentElement.style.setProperty('--rooms-sticky-tabs-top', (headerBottom + 10) + 'px');
         document.documentElement.style.setProperty('--rooms-summary-top', (headerBottom + 24) + 'px');
     }
 
@@ -74,7 +70,10 @@
                 var panel = document.getElementById('extra-panel-' + other.dataset.type);
                 var toggle = document.querySelector('.rate-extra-persons[data-type="' + other.dataset.type + '"]');
                 if (panel) panel.classList.remove('rate-extra-panel--open');
-                if (toggle) toggle.classList.remove('rate-extra-persons--open');
+                if (toggle) {
+                    toggle.classList.remove('rate-extra-persons--open');
+                    toggle.setAttribute('aria-expanded', 'false');
+                }
             }
             other.dataset.bookUrl = other.dataset.baseBookUrl;
             extraPersonsByType[other.dataset.type] = [];
@@ -86,6 +85,18 @@
             sel.dataset.bookUrl = baseUrl;
         }
         updateSummary();
+    }
+
+    function quickSelectRoom(btn) {
+        var card = btn && btn.closest ? btn.closest('.stay-option') : null;
+        var sel = card ? card.querySelector('.rate-room-select') : null;
+        if (!sel) return;
+        var firstAvail = Array.from(sel.options).find(function(opt) {
+            return opt.value && !opt.disabled;
+        });
+        if (!firstAvail) return;
+        sel.value = firstAvail.value;
+        roomSelectChanged(sel);
     }
 
     function updateSummary() {
@@ -101,7 +112,7 @@
                     typeName: baseLabel,
                     roomNum: roomNum,
                     label: baseLabel + (roomNum ? ' \u00B7 Room ' + roomNum : ''),
-                    price: parseFloat(sel.dataset.price),
+                    price: parseFloat(selectedOpt.dataset.price || sel.dataset.price),
                     extraPrice: parseFloat(sel.dataset.extraPrice || '0'),
                     nights: parseInt(sel.dataset.nights, 10) || 1,
                     qty: 1,
@@ -139,9 +150,10 @@
         var nightsMetaEl = document.getElementById('bs-nights');
         var bookBtn = document.getElementById('btn-book-now');
         var clearLink = document.getElementById('bs-clear-link');
-        var shortcutTotalEl = document.getElementById('rooms-summary-shortcut-total');
-        var shortcutEl = document.getElementById('rooms-summary-shortcut');
 
+        document.querySelectorAll('.rate-room-select').forEach(function(select) {
+            select.closest('.stay-option').classList.toggle('is-selected', !!select.value);
+        });
         var keys = Object.keys(selectedRooms);
         var grandTotal = 0;
         var baseNights = nightsMetaEl ? (parseInt(nightsMetaEl.dataset.baseNights, 10) || 1) : 1;
@@ -150,8 +162,6 @@
             if (placeholder) placeholder.style.display = 'block';
             if (selectedDiv) selectedDiv.style.display = 'none';
             if (totalEl) totalEl.innerHTML = '&#8369; 0.00';
-            if (shortcutTotalEl) shortcutTotalEl.innerHTML = '&#8369; 0.00';
-            if (shortcutEl) shortcutEl.classList.remove('rooms-summary-shortcut--active');
             if (depositPill) depositPill.style.display = 'none';
             if (nightsMetaEl) nightsMetaEl.textContent = baseNights + ' night' + (baseNights > 1 ? 's' : '');
             if (bookBtn) bookBtn.disabled = true;
@@ -165,10 +175,9 @@
 
         clearLink.style.visibility = 'visible';
         placeholder.style.display = 'none';
-        var totalRooms = keys.reduce(function(sum, k) { return sum + (Number(selectedRooms[k].qty) || 0); }, 0);
         var activeNights = (selectedRooms[keys[0]] && Number(selectedRooms[keys[0]].nights)) ? Number(selectedRooms[keys[0]].nights) : baseNights;
         if (nightsMetaEl) {
-            nightsMetaEl.textContent = activeNights + ' night' + (activeNights > 1 ? 's' : '') + ' \u00B7 ' + totalRooms + ' room' + (totalRooms !== 1 ? 's' : '');
+            nightsMetaEl.textContent = activeNights + ' night' + (activeNights > 1 ? 's' : '') + ' \u00B7 1 room';
         }
         selectedDiv.style.display = 'flex';
         selectedDiv.innerHTML = '';
@@ -219,12 +228,6 @@
 
         var formattedGrandTotal = '&#8369; ' + grandTotal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         totalEl.innerHTML = formattedGrandTotal;
-        if (shortcutTotalEl) {
-            shortcutTotalEl.innerHTML = totalRooms + ' room' + (totalRooms !== 1 ? 's' : '') + ' &middot; ' + formattedGrandTotal;
-        }
-        if (shortcutEl) {
-            shortcutEl.classList.add('rooms-summary-shortcut--active');
-        }
         if (depositAmtEl) {
             depositAmtEl.innerHTML = '&#8369; ' + (config.fullPayment ? grandTotal : grandTotal * 0.5).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
@@ -256,13 +259,14 @@
             el.textContent = '';
         });
         document.querySelectorAll('.rate-extra-persons-label').forEach(function(label) {
-            label.textContent = 'add extra persons (0)';
+            label.textContent = 'Add extra guests';
         });
         document.querySelectorAll('.rate-extra-panel').forEach(function(panel) {
             panel.classList.remove('rate-extra-panel--open');
         });
         document.querySelectorAll('.rate-extra-persons').forEach(function(btn) {
             btn.classList.remove('rate-extra-persons--open');
+            btn.setAttribute('aria-expanded', 'false');
         });
         renderSummary();
     }
@@ -270,6 +274,15 @@
     function proceedToBook() {
         var keys = Object.keys(selectedRooms);
         if (keys.length !== 1) return;
+        if (searchChanged()) {
+            var edit = document.querySelector('.stay-edit[aria-expanded="false"]');
+            if (edit) edit.click();
+            showSearchReminder();
+            var search = document.querySelector('.be-search-btn');
+            search.focus();
+            search.scrollIntoView({block: 'center'});
+            return;
+        }
         var key = keys[0];
         var targetUrl = selectedRooms[key].bookUrl;
         var extras = (extraPersonsByType[key] || [])[0] || {};
@@ -299,12 +312,14 @@
         });
         document.querySelectorAll('.rate-extra-persons').forEach(function(item) {
             item.classList.remove('rate-extra-persons--open');
+            item.setAttribute('aria-expanded', 'false');
         });
 
         if (!isOpen) {
             renderExtraPersonsPanel(type);
             panel.classList.add('rate-extra-panel--open');
             btn.classList.add('rate-extra-persons--open');
+            btn.setAttribute('aria-expanded', 'true');
         }
     }
 
@@ -339,6 +354,7 @@
             var adultWrap = document.createElement('div');
             adultWrap.className = 'rate-extra-select-wrap';
             var adultSelect = document.createElement('select');
+            adultSelect.setAttribute('aria-label', 'Extra adults');
             adultSelect.className = 'rate-extra-select';
             Array.from({ length: limits.adults + 1 }, function(_, count) { return count; }).forEach(function(count) {
                 var opt = document.createElement('option');
@@ -359,6 +375,7 @@
             var childWrap = document.createElement('div');
             childWrap.className = 'rate-extra-select-wrap';
             var childSelect = document.createElement('select');
+            childSelect.setAttribute('aria-label', 'Extra children');
             childSelect.className = 'rate-extra-select';
             Array.from({ length: limits.children + 1 }, function(_, count) { return count; }).forEach(function(count) {
                 var opt = document.createElement('option');
@@ -432,7 +449,7 @@
         if (btn) {
             var label = btn.querySelector('.rate-extra-persons-label');
             if (label) {
-                label.textContent = 'add extra persons (' + totalPersons + ')';
+                label.textContent = totalPersons ? 'Extra guests (' + totalPersons + ')' : 'Add extra guests';
             }
         }
 
@@ -470,7 +487,11 @@
         }
     }
 
+    var lastFocusedRoomEl = null;
+    var lastFocusedAvailEl = null;
+
     function openRoomModal(btn) {
+        lastFocusedRoomEl = document.activeElement;
         var modal = document.getElementById('room-modal');
         var name = btn.getAttribute('data-room-name') || '';
         var bed = btn.getAttribute('data-room-bed') || '';
@@ -537,15 +558,24 @@
         modal.classList.add('room-modal--open');
         modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('body-modal-open');
+        var closeBtn = modal.querySelector('.room-modal-close');
+        if (closeBtn && typeof closeBtn.focus === 'function') {
+            closeBtn.focus();
+        }
     }
 
     function closeRoomModal() {
         var modal = document.getElementById('room-modal');
+        var wasOpen = modal && modal.classList.contains('room-modal--open');
         if (modal) {
             modal.classList.remove('room-modal--open');
             modal.setAttribute('aria-hidden', 'true');
         }
         document.body.classList.remove('body-modal-open');
+        if (wasOpen && lastFocusedRoomEl && typeof lastFocusedRoomEl.focus === 'function') {
+            lastFocusedRoomEl.focus();
+        }
+        if (wasOpen) lastFocusedRoomEl = null;
     }
 
     /* Check availability for a room type on a specific date */
@@ -687,6 +717,7 @@
     }
 
     function openAvailabilityCalendar(type, label, price) {
+        lastFocusedAvailEl = document.activeElement;
         currentCalType = type;
         currentCalLabel = label;
         currentCalPrice = price;
@@ -705,15 +736,24 @@
         modal.classList.add('avail-modal--open');
         modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('body-modal-open');
+        var closeBtn = modal.querySelector('.avail-modal-close');
+        if (closeBtn && typeof closeBtn.focus === 'function') {
+            closeBtn.focus();
+        }
     }
 
     function closeAvailabilityCalendar() {
         var modal = document.getElementById('avail-modal');
+        var wasOpen = modal && modal.classList.contains('avail-modal--open');
         if (modal) {
             modal.classList.remove('avail-modal--open');
             modal.setAttribute('aria-hidden', 'true');
         }
         document.body.classList.remove('body-modal-open');
+        if (wasOpen && lastFocusedAvailEl && typeof lastFocusedAvailEl.focus === 'function') {
+            lastFocusedAvailEl.focus();
+        }
+        if (wasOpen) lastFocusedAvailEl = null;
     }
 
     function changeCalMonth(diff) {
@@ -797,8 +837,8 @@
     }
 
     // Expose functions used by inline DOM event handlers
-    window.switchTab = switchTab;
     window.roomSelectChanged = roomSelectChanged;
+    window.quickSelectRoom = quickSelectRoom;
     window.clearSelection = clearSelection;
     window.proceedToBook = proceedToBook;
     window.toggleExtraPersons = toggleExtraPersons;
@@ -811,7 +851,9 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         initDateRangeSync();
-        syncRoomTabsOffset();
+        document.querySelector('.be-bar-form').addEventListener('change', showSearchReminder);
+        window.addEventListener('pageshow', showSearchReminder);
+        syncSummaryOffset();
         var cl = document.getElementById('bs-clear-link');
         if (cl) cl.style.visibility = 'hidden';
 
@@ -827,11 +869,11 @@
             }
         });
 
-        window.addEventListener('resize', syncRoomTabsOffset);
+        window.addEventListener('resize', syncSummaryOffset);
         if (window.ResizeObserver) {
-            var stickyObserver = new ResizeObserver(syncRoomTabsOffset);
-            document.querySelectorAll('.site-navbar, .main-header, .room-tabs-bar').forEach(function(el) { stickyObserver.observe(el); });
+            var stickyObserver = new ResizeObserver(syncSummaryOffset);
+            document.querySelectorAll('.site-navbar, .main-header').forEach(function(el) { stickyObserver.observe(el); });
         }
-        if (document.fonts) document.fonts.ready.then(syncRoomTabsOffset);
+        if (document.fonts) document.fonts.ready.then(syncSummaryOffset);
     });
 })();

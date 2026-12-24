@@ -102,7 +102,7 @@ $cal_filter_options = [
                     <div class="sf-cal-footer-actions">
                         <button type="button" id="sf-cal-reset-btn" class="sf-cal-btn-reset">Reset</button>
                         <button type="button" id="sf-cal-apply-btn" class="sf-cal-btn-apply">
-                            <span>Apply Dates &amp; Update Rooms</span>
+                            <span>Apply dates</span>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                         </button>
                     </div>

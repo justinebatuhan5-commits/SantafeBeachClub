@@ -21,9 +21,9 @@
   --color-resort-dark:   #222222;
 
   /* Fonts */
-  --font-heading: 'Outfit', sans-serif;
-  --font-body:    'Outfit', sans-serif;
-  --font-serif:   'Playfair Display', serif;
+  --font-heading: 'Fraunces', Georgia, serif;
+  --font-body:    'DM Sans', sans-serif;
+  --font-serif:   'Fraunces', serif;
 
   /* Border Radius */
   --radius-luxury: 12px;

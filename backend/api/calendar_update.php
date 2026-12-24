@@ -23,11 +23,27 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 // ── Read input ──────────────────────────────────────────────────────────────
 $input = json_decode(file_get_contents('php://input'), true);
-$booking_id    = (int)($input['booking_id']    ?? 0);
-if (pm_query($conn, 'SELECT booking_id FROM booking_discounts WHERE booking_id=?', [$booking_id])->get_result()->fetch_assoc()) {
-    http_response_code(409);
-    echo json_encode(['error' => 'Discount bookings have an approved price snapshot. Contact the guest and arrange a new request before changing dates.']);
+$csrfToken = (is_array($input) && isset($input['csrf_token']) && is_string($input['csrf_token']))
+    ? $input['csrf_token']
+    : null;
+if (!verify_csrf_token($csrfToken)) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Invalid or expired CSRF token.']);
     exit;
+}
+
+$booking_id    = (int)($input['booking_id']    ?? 0);
+if ($booking_id > 0) {
+    $disc_stmt = $conn->prepare("SELECT booking_id FROM booking_discounts WHERE booking_id = ?");
+    $disc_stmt->bind_param("i", $booking_id);
+    $disc_stmt->execute();
+    $has_discount = $disc_stmt->get_result()->fetch_assoc();
+    $disc_stmt->close();
+    if ($has_discount) {
+        http_response_code(409);
+        echo json_encode(['error' => 'Discount bookings have an approved price snapshot. Contact the guest and arrange a new request before changing dates.']);
+        exit;
+    }
 }
 $new_check_in  = $input['new_check_in']        ?? '';
 $new_check_out = $input['new_check_out']        ?? '';
@@ -73,8 +89,15 @@ if (in_array($booking['status'], ['Cancelled', 'Checked Out'])) {
     exit;
 }
 
+// ── Reject unassigned bookings without a room ───────────────────────────────
+$room_id = (int)($booking['room_id'] ?? 0);
+if ($room_id <= 0) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Cannot reschedule an unassigned booking without a room.']);
+    exit;
+}
+
 // ── Check for overlapping bookings on the same room ─────────────────────────
-$room_id = (int)$booking['room_id'];
 $overlap_stmt = $conn->prepare("
     SELECT id, guest_name, check_in, check_out 
     FROM bookings 

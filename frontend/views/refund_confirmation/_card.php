@@ -10,6 +10,7 @@
                     <strong>Thank you—your refund receipt is confirmed.</strong><br>
                     The resort has been notified that you received the GCash transfer.
                 </div>
+                <a href="my_booking#refund">Track refund</a>
             <?php elseif ($error !== ''): ?>
                 <div class="notice error">
                     <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?> Please contact the resort if you still need assistance.

@@ -88,6 +88,8 @@
     let sfbcUnreadStaffCount = 0;
     let sfbcStaffWaitTimer = null;
     let sfbcHandoffCooldownTimer = null;
+    const sfbcInitialMessagesEl = document.getElementById('sfbcChatMessages');
+    const sfbcInitialMessagesHtml = sfbcInitialMessagesEl ? sfbcInitialMessagesEl.innerHTML : '';
     let sfbcLastHandoffEmail = '';
 
     function isReceptionOnlinePHT() {
@@ -249,7 +251,7 @@
             });
         } catch (e) {}
         window.sfbcSetLiveStaffMode(false);
-        appendBubble('Switched back to **Santa Fe AI Concierge**. How else may I assist you today?', 'model');
+        appendBubble('Switched back to **Pawi**. How else may I assist you today?', 'model');
     };
 
     async function syncGuestMessages(isBackgroundPoll) {
@@ -984,6 +986,59 @@
         appendBubble('Conversation context memory cleared. Feel free to share new travel dates, guest counts, or room preferences!', 'model');
     };
 
+    window.sfbcClearChat = async function() {
+        if (sfbcIsSending) return;
+        if (typeof window.sfbcStopDictation === 'function') {
+            window.sfbcStopDictation();
+        }
+        const els = getChatEls();
+        const btn = document.getElementById('sfbcNewChatBtn');
+        if (btn) btn.disabled = true;
+        try {
+            await fetch(resolveChatbotApiUrl(), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+                body: JSON.stringify({ action: 'reset_context', csrf_token: CSRF_TOKEN })
+            });
+        } catch (e) {}
+        if (btn) btn.disabled = false;
+
+        sfbcLastSyncedId = 0;
+        sfbcRenderedServerIds.clear();
+        sfbcUnreadStaffCount = 0;
+        if (typeof updateUnreadBadgeUI === 'function') {
+            updateUnreadBadgeUI();
+        }
+        if (typeof window.sfbcSetLiveStaffMode === 'function') {
+            window.sfbcSetLiveStaffMode(false);
+        }
+        if (typeof window.sfbcTogglePanel === 'function') {
+            window.sfbcTogglePanel(null);
+        }
+        const bar = document.getElementById('sfbcContextBar');
+        const badgesEl = document.getElementById('sfbcContextBadges');
+        if (bar) bar.style.setProperty('display', 'none', 'important');
+        if (badgesEl) badgesEl.innerHTML = '';
+
+        if (els.messagesEl) {
+            els.messagesEl.innerHTML = sfbcInitialMessagesHtml;
+            const timeEl = els.messagesEl.querySelector('.sfbc-msg-time');
+            if (timeEl) {
+                timeEl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            }
+            els.messagesEl.scrollTop = 0;
+        }
+        if (els.inputEl) {
+            els.inputEl.value = '';
+            if (typeof window.sfbcSyncComposerButtons === 'function') {
+                window.sfbcSyncComposerButtons();
+            }
+            if (sfbcShouldAutoFocusInput()) {
+                els.inputEl.focus();
+            }
+        }
+    };
+
     window.sfbcSendMessage = async function() {
         if (typeof window.sfbcStopDictation === 'function') {
             window.sfbcStopDictation();
@@ -1104,7 +1159,7 @@
             botLabel.className = 'sfbc-bot-label';
             const botImg = document.createElement('img');
             botImg.src = SFBC_LOGO_URL || 'assets/logo.jpg';
-            botImg.alt = 'Santa Fe Concierge';
+            botImg.alt = 'Pawi';
             botImg.onerror = function() {
                 if (!this.dataset.fb) {
                     this.dataset.fb = '1';
@@ -1112,7 +1167,7 @@
                 }
             };
             const botName = document.createElement('span');
-            botName.textContent = 'Santa Fe Concierge';
+            botName.textContent = 'Pawi';
             botLabel.appendChild(botImg);
             botLabel.appendChild(botName);
             wrapper.appendChild(botLabel);
@@ -1322,7 +1377,7 @@
         div.style.padding = '7px 14px';
         div.style.fontSize = '11.5px';
         div.style.fontWeight = '600';
-        div.textContent = 'Santa Fe Concierge is typing...';
+        div.textContent = 'Pawi is typing...';
         els.messagesEl.appendChild(div);
         els.messagesEl.scrollTop = els.messagesEl.scrollHeight;
         return id;

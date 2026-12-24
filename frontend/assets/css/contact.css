@@ -6,7 +6,7 @@
 body.contact-page {
     background: #F7F2EB;
     color: #2B2420;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
 }
 
 /* Hide floating badge visually to prevent overlapping the form and AI chat launcher
@@ -63,7 +63,7 @@ body.contact-page {
 .contact-hero h1 {
     max-width: 760px;
     margin: 0 0 16px;
-    font-family: 'Playfair Display', serif;
+    font-family: 'Fraunces', serif;
     font-size: clamp(38px, 5.5vw, 66px);
     font-weight: 500;
     line-height: 1.08;
@@ -116,7 +116,7 @@ body.contact-page {
 
 .contact-details h2 {
     margin: 0 0 12px;
-    font-family: 'Playfair Display', serif;
+    font-family: 'Fraunces', serif;
     font-size: clamp(27px, 2.8vw, 34px);
     font-weight: 500;
     line-height: 1.2;
@@ -241,7 +241,7 @@ body.contact-page {
 
 .contact-hours-item strong {
     display: block;
-    font-family: 'Playfair Display', serif;
+    font-family: 'Fraunces', serif;
     font-size: 15px;
     font-weight: 600;
     color: #FFFFFF;
@@ -256,7 +256,7 @@ body.contact-page {
 
 .contact-form-panel h2 {
     margin: 0 0 10px;
-    font-family: 'Playfair Display', serif;
+    font-family: 'Fraunces', serif;
     font-size: clamp(27px, 2.8vw, 34px);
     font-weight: 500;
     line-height: 1.2;
@@ -285,7 +285,7 @@ body.contact-page {
     border-radius: 999px;
     background: #FAF7F2;
     color: #5C3D2B;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
@@ -332,7 +332,7 @@ body.contact-page {
     border: 1px solid #E2D7CA;
     border-radius: 10px;
     background: #FCF9F5;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 15px;
     color: #2B2420;
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
@@ -363,7 +363,7 @@ body.contact-page {
     border-radius: 11px;
     background: linear-gradient(135deg, #C58F5F 0%, #7C533C 100%);
     color: #FFFFFF;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 15px;
     font-weight: 700;
     letter-spacing: 0.4px;
@@ -467,7 +467,7 @@ body.contact-page {
 
 .contact-cta h2 {
     margin: 0;
-    font-family: 'Playfair Display', serif;
+    font-family: 'Fraunces', serif;
     font-size: clamp(26px, 2.8vw, 34px);
     font-weight: 500;
     line-height: 1.2;
@@ -498,7 +498,7 @@ body.contact-page {
     min-height: 46px;
     padding: 0 22px;
     border-radius: 10px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     font-size: 14px;
     font-weight: 700;
     text-decoration: none;

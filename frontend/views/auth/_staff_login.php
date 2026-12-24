@@ -140,7 +140,7 @@
         <div class="portal-lock-modal">
             <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px;">
                 <img src="assets/logo.jpg" alt="Santa Fe Beach Club" style="width: 38px; height: 38px; border-radius: 10px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.12);">
-                <span style="font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 700; color: #84563C; letter-spacing: 0.5px; text-transform: uppercase;">Santa Fe Beach Club</span>
+                <span style="font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 700; color: #84563C; letter-spacing: 0.5px; text-transform: uppercase;">Santa Fe Beach Club</span>
             </div>
 
             <div class="portal-lock-badge">

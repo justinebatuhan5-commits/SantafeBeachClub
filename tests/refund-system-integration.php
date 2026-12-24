@@ -21,6 +21,19 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/../backend/helpers/business_time_helper.php';
 require_once __DIR__ . '/../backend/helpers/refund_method_helper.php';
 require_once __DIR__ . '/../backend/services/refund_service.php';
+require_once __DIR__ . '/../backend/controllers/refund_request_controller.php';
+
+// Never load the real mailer. Record whether the connection is still in a transaction.
+function sendBookingCancellationEmail(...$args): array
+{
+    global $db, $deliveries;
+    $deliveries[] = (int)$db->query('SELECT @@in_transaction')->fetch_row()[0];
+    return ['success' => true];
+}
+function sendRefundRequestConfirmationEmail(...$args): array
+{
+    return sendBookingCancellationEmail(...$args);
+}
 
 $passed = 0;
 function rf_expect(bool $condition, string $label): void
@@ -303,6 +316,10 @@ $mockPending = static fn(string $refId): array => [
 $resPending = sf_refund_sync_paymongo($db, $pmReqId, 'admin_one', $pmItemId, $mockPending);
 rf_expect($resPending['status'] === 'processing',
     'Scenario 11: PayMongo pending refund transitions to processing');
+rf_expect_throws(
+    fn() => sf_refund_record_paymongo($db, $pmReqId, 'ref_other', 'admin_two', $pmItemId, $mockPending),
+    'Pending PayMongo attempt cannot be replaced with a different ID', 'recorded PayMongo refund'
+);
 
 // Scenario 12: Sync detects confirmed failure -> transitions to failed (NOT stuck in processing!) & recoverable
 $mockFail = static fn(string $refId): array => [
@@ -312,10 +329,32 @@ $mockFail = static fn(string $refId): array => [
 $resFail = sf_refund_sync_paymongo($db, $pmReqId, 'admin_one', $pmItemId, $mockFail);
 rf_expect($resFail['status'] === 'failed' && $db->query("SELECT status FROM payments WHERE id={$pPm}")->fetch_row()[0] === 'verified',
     'Scenario 12a: Confirmed PayMongo failure moves request to failed (not stuck in processing) and keeps payment verified');
+rf_expect_throws(
+    fn() => sf_refund_record_paymongo($db, $pmReqId, 'ref_other', 'admin_two', $pmItemId, $mockPending),
+    'A failed attempt requires the explicit verification and retry step', 'recorded PayMongo refund'
+);
+
+// A second check commits while the first one is still waiting on the provider.
+$staleFailure = static function (string $ref) use ($db, $pmReqId, $pmItemId, $mockPending, $mockFail): array {
+    sf_refund_sync_paymongo($db, $pmReqId, 'admin_two', $pmItemId, $mockPending);
+    return $mockFail($ref);
+};
+rf_expect_throws(
+    fn() => sf_refund_prepare_retry($db, $pmReqId, $pmItemId, 'admin_one', $staleFailure),
+    'Stale verification cannot unlock a newer pending payment', 'changed during verification'
+);
+$latest = sf_refund_get_items($db, $pmReqId)[0];
+rf_expect($latest['status'] === 'processing' && $latest['provider_refund_id'] === 'ref_pmT1',
+    'The newer verification retains its original provider ID and processing state');
+sf_refund_sync_paymongo($db, $pmReqId, 'admin_one', $pmItemId, $mockFail);
 
 $unlock = sf_refund_prepare_retry($db, $pmReqId, $pmItemId, 'admin_one', $mockFail);
 rf_expect($unlock['can_retry'] === true,
     'Scenario 12b: Failed PayMongo refund is recoverable after verifying previous transaction');
+rf_expect_throws(
+    fn() => sf_refund_prepare_retry($db, $pmReqId, $pmItemId, 'admin_two', $mockFail),
+    'The same attempt cannot be unlocked twice', 'No previous PayMongo refund'
+);
 
 // ── Scenario 16, 17, 18: Manual GCash Link Expiry, Invalid OTP, Duplicate Reference ─
 $bGcash1 = $createBooking($db, ['status' => 'Cancelled', 'cancelled_at' => '2030-07-01 10:00:00']);
@@ -410,6 +449,90 @@ $res2 = sf_refund_send_notification_once($db, $multiReqId, 'completed', 'guest@e
 rf_expect($res1['success'] === true && !empty($res2['skipped']) && $sendCalls === 1,
     'Scenario 23: Email notification deduplication prevents duplicate emails during retries');
 
+// Guest review and confirmation, with a deterministic clock and no delivery or provider calls.
+$before = new DateTimeImmutable('2030-07-08 13:59:59');
+$after = $before->modify('+1 second');
+$readBooking = static fn(int $id) => $db->query("SELECT * FROM bookings WHERE id=$id")->fetch_assoc();
+$preview = static function (int $id) use ($db, $before, $readBooking): array {
+    $guest = $readBooking($id);
+    $review = sf_refund_guest_review($guest, sf_refund_calculate_booking_breakdown($db, $guest, $before),
+        sf_refund_method_settings($db), sf_refund_schema_capabilities($db));
+    return ['guest' => $guest, 'fingerprint' => $review['fingerprint']];
+};
+$confirm = static fn(array $review, DateTimeImmutable $time, string $key) =>
+    sf_refund_submit_request($db, (int)$review['guest']['id'], 'Plans changed', 'original_source',
+        'guest', 'Test Guest', $key, $time, $review);
+$id = $createBooking($db, []);
+$createPayment($db, $id, 1200, 'PayMongo Card', 'pay_testA');
+$old = $preview($id);
+$createPayment($db, $id, 800, 'PayMongo Card', 'pay_testB');
+rf_expect_throws(fn() => $confirm($old, $before, 'changed'), 'New payment requires fresh review', 'changed');
+$current = $preview($id);
+rf_expect_throws(fn() => $confirm($current, $after, 'late'), 'Cutoff during review prevents cancellation', 'changed');
+$wrong = $current;
+$wrong['guest']['cancellation_token'] = 'wrong';
+rf_expect_throws(fn() => $confirm($wrong, $before, 'wrong'), 'Recheck guest against locked booking', 'verify');
+rf_expect($readBooking($id)['status'] === 'Confirmed', 'Stale or unauthorized submissions leave the room intact');
+$db->query("CREATE TRIGGER fail_guest_item BEFORE INSERT ON refund_request_items FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture failure'");
+rf_expect_throws(fn() => $confirm($current, $before, 'retry'), 'Injected refund item save failure', 'fixture failure');
+$db->query('DROP TRIGGER fail_guest_item');
+$row = $readBooking($id);
+rf_expect($row['status'] === 'Confirmed' && !$row['cancelled_at'] && $row['cancellation_refund_percentage'] === null
+    && !$db->query("SELECT id FROM refund_requests WHERE booking_id=$id")->num_rows
+    && !$db->query("SELECT * FROM notifications WHERE booking_id=$id")->num_rows, 'Rollback covers booking, policy, request and alerts');
+$created = $confirm($current, $before, 'retry');
+$row = $readBooking($id);
+rf_expect($row['status'] === 'Cancelled' && (int)$row['cancellation_refund_percentage'] === 100
+    && $created['net_refund'] == 2000 && $created['status'] === 'requested'
+    && count(sf_refund_get_items($db, $created['refund_request_id'])) === 2, 'One cancellation with two verified payments awaits review');
+rf_expect($confirm($current, $after, 'retry')['idempotent_replay'], 'Repeated submission reuses request');
+rf_expect_throws(fn() => $confirm($current, $before, 'second'), 'Different key blocked by active request', 'already active');
+$unpaid = $createBooking($db, []);
+$only = $confirm($preview($unpaid), $before, 'unpaid');
+rf_expect(!$only['refund_request_id'] && $readBooking($unpaid)['status'] === 'Cancelled', 'Unpaid cancellation creates no refund');
+$createPayment($db, $unpaid, 700, 'GCash QR', 'lateverified');
+$later = $confirm($preview($unpaid), $after, 'later');
+rf_expect(!$later['cancelled'] && $later['net_refund'] == 700 && $readBooking($unpaid)['cancelled_at'] === '2030-07-08 13:59:59',
+    'Later request honors timely cancellation and leaves its timestamp intact');
+rf_expect(sf_refund_status_label('approved') === 'Approved, awaiting payout'
+    && sf_refund_guest_status(['status' => 'completed', 'paymongo_status' => 'pending']) === 'processing'
+    && sf_refund_guest_status(['status' => 'completed', 'items' => [['status' => 'processing']]]) === 'processing'
+    && sf_refund_guest_status(['status' => 'completed', 'paymongo_status' => 'succeeded']) === 'completed'
+    && sf_refund_status_label('processing') !== 'Refund sent' && sf_refund_status_label('completed') === 'Refund sent',
+    'Only completed payouts display Refund sent');
+$deliveries = [];
+$formId = $createBooking($db, ['check_in' => '2099-01-01', 'check_out' => '2099-01-02']);
+$createPayment($db, $formId, 150, 'PayMongo Card', 'pay_form1');
+set_guest_booking(['booking' => $readBooking($formId)]);
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$form = sfbc_handle_refund_request_page($db);
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_POST = ['reason' => 'Plans changed', 'csrf_token' => 'invalid', 'review_id' => $form['review_id']];
+$invalid = sfbc_handle_refund_request_page($db);
+rf_expect($invalid['error_message'] && $readBooking($formId)['status'] === 'Confirmed', 'CSRF mismatch blocks confirmation');
+$_POST['csrf_token'] = get_csrf_token();
+$_POST['review_id'] = $invalid['review_id'];
+$createPayment($db, $formId, 350, 'PayMongo Card', 'pay_form2');
+$updated = sfbc_handle_refund_request_page($db);
+rf_expect($updated['error_message'] && $updated['refund_breakdown']['eligible_refund'] == 500
+    && !$deliveries && $readBooking($formId)['status'] === 'Confirmed', 'Controller presents new estimate without cancelling or emailing');
+$_POST['review_id'] = $updated['review_id'];
+$success = sfbc_handle_refund_request_page($db);
+$render = static function (array $state): string {
+    extract($state);
+    ob_start();
+    require __DIR__.'/../frontend/views/refund_request/_form.php';
+    return ob_get_clean();
+};
+$html = $render($success);
+rf_expect(str_contains($html, 'href="my_booking#refund"') && !str_contains($html, 'guest@example.com')
+    && !str_contains($html, $form['booking']['cancellation_token']) && $deliveries === [0, 0],
+    'Reconfirmation commits before mocked delivery and offers a clean tracking link');
+$repeat = sfbc_handle_refund_request_page($db);
+rf_expect($repeat['active'] && !str_contains($render($repeat), 'type="submit"') && $deliveries === [0, 0],
+    'Replayed POST shows tracking without another submission or delivery');
+$_SESSION['guest_booking_verified_at'] = time() - 1801;
+rf_expect(sfbc_handle_refund_request_page($db) === ['verify' => true], 'Expired POST requires verification');
 $db->query('DROP DATABASE sf_refund_test');
 $db->close();
 echo "\nALL {$passed} REFUND REGRESSION & DATABASE INTEGRATION TESTS PASSED!\n";

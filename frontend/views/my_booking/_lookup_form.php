@@ -16,7 +16,7 @@
             <p>Enter your email and booking reference to view your reservation</p>
         </div>
         <div class="lookup-card-body">
-            <div id="lookupError" style="display:none;" class="lookup-error">
+            <div id="lookupError" role="alert" style="display:none;" class="lookup-error">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                 <span id="lookupErrorMsg"></span>
             </div>
@@ -58,12 +58,12 @@
                     <input type="hidden" id="guestFullOtp" name="otp" value="">
 
                     <div class="otp-box-group">
-                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" required>
-                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" required>
-                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" required>
-                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" required>
-                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" required>
-                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" required>
+                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" aria-label="Digit 1 of 6" required>
+                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" aria-label="Digit 2 of 6" required>
+                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" aria-label="Digit 3 of 6" required>
+                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" aria-label="Digit 4 of 6" required>
+                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" aria-label="Digit 5 of 6" required>
+                        <input type="text" maxlength="1" class="otp-box-digit" pattern="[0-9]" inputmode="numeric" aria-label="Digit 6 of 6" required>
                     </div>
 
                     <button type="submit" class="btn-lookup" id="guestVerifyBtn">

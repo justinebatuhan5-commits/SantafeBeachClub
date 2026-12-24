@@ -79,6 +79,9 @@
             if (!d.success) throw new Error(d.message || 'Submission failed.');
             showMessage(d.message, true);
             e.target.remove();
+            const tracking = document.getElementById('trackRefund');
+            tracking.hidden = false;
+            tracking.focus();
         } catch (x) {
             showMessage(x.message || 'Please try again.');
             b.disabled = false;

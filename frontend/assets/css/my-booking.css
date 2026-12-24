@@ -26,12 +26,12 @@
 .booking-welcome { flex: 1; max-width: 530px; color: #fff9ef; }
 .booking-eyebrow { display: block; text-transform: uppercase; letter-spacing: 2.5px; font-size: 11px; font-weight: 600; margin-bottom: 18px; color: #a0704a; }
 .booking-welcome .booking-eyebrow { color: #efd1a8; }
-.booking-welcome h2 { font-family: 'Playfair Display', serif; font-size: clamp(38px, 4.5vw, 64px); font-weight: 500; line-height: 1.15; margin-bottom: 24px; }
+.booking-welcome h2 { font-family: 'Fraunces', serif; font-size: clamp(38px, 4.5vw, 64px); font-weight: 500; line-height: 1.15; margin-bottom: 24px; }
 .booking-welcome p { max-width: 400px; font-size: 16px; line-height: 1.8; color: #f0ece4; }
 .booking-welcome-note { margin-top: 38px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,.3); font-size: 13px; letter-spacing: .5px; }
 .booking-lookup-page .lookup-card { flex: 0 1 460px; background: #fffdf9; border: 1px solid rgba(255,255,255,.7); border-radius: 24px; box-shadow: 0 24px 70px rgba(12,24,20,.24); }
 .booking-lookup-page .lookup-card-header { background: transparent; text-align: left; color: #493527; padding: 36px 36px 0; }
-.booking-lookup-page .lookup-card-header h1 { font-family: 'Playfair Display', serif; font-size: 36px; font-weight: 500; margin-bottom: 12px; }
+.booking-lookup-page .lookup-card-header h1 { font-family: 'Fraunces', serif; font-size: 36px; font-weight: 500; margin-bottom: 12px; }
 .booking-lookup-page .lookup-card-header p { color: #776a5e; opacity: 1; font-size: 14px; line-height: 1.7; }
 .booking-lookup-page .lookup-card-body { padding: 28px 36px 32px; }
 .booking-lookup-page .lf-group { margin-bottom: 22px; }

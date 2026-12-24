@@ -183,7 +183,10 @@
             : 'backend/api/calendar_api.php';
 
         fetch(apiPath + '?start=' + startStr + '&end=' + endStr)
-            .then(function (r) { return r.json(); })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(function (data) {
                 if (data.error) {
                     showToast(data.error, 'error');
@@ -551,7 +554,10 @@
                 new_check_out: newCheckOut
             })
         })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        })
         .then(function (res) {
             if (res.success) {
                 showToast('Updated: ' + booking.guest_name + ' \u2192 ' + newCheckIn + ' to ' + newCheckOut, 'success');

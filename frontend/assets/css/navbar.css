@@ -82,9 +82,9 @@
     border: 0;
     border-bottom: 2px solid transparent;
     border-radius: 0;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: 'Fraunces', Georgia, serif;
     font-size: 15px;
-    font-weight: 400;
+    font-weight: 500;
     white-space: nowrap;
 }
 
@@ -131,8 +131,9 @@
     background: #c78d57;
     border-radius: 999px;
     box-shadow: 0 7px 14px rgba(139, 84, 42, 0.25);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 12px;
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 12.5px;
+    font-weight: 700;
     letter-spacing: 1.5px;
     text-transform: uppercase;
     white-space: nowrap;
@@ -224,7 +225,7 @@
     .site-navbar .brand-logo::after { right: auto !important; width: 64px; }
     .site-navbar .logo-brand-name {
         display: inline-block;
-        font-family: 'Playfair Display', Georgia, serif;
+        font-family: 'Fraunces', Georgia, serif;
         font-size: 14.5px;
         font-weight: 600;
         line-height: 1.15;
@@ -264,8 +265,9 @@
         border-radius: 14px;
         background: #7c533c;
         color: #fff9f2 !important;
+        font-family: 'Fraunces', Georgia, serif;
         font-size: 14.5px;
-        font-weight: 600;
+        font-weight: 700;
         text-decoration: none;
         box-shadow: 0 8px 20px rgba(91, 61, 43, 0.22);
     }
